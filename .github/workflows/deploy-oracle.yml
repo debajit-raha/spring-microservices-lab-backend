@@ -1,0 +1,22 @@
+name: Deploy Backend to Oracle
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy via SSH
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.ORACLE_VM_IP }}
+          username: ubuntu
+          key: ${{ secrets.ORACLE_SSH_KEY }}
+          script: |
+            cd ~/spring-microservices-lab
+            git pull origin main
+            docker compose -f docker-compose.oracle.yml up -d --build
+            docker image prune -f
