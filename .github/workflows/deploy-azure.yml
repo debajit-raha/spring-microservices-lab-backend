@@ -2,7 +2,7 @@ name: Deploy Backend to Azure Container Apps
 
 on:
   push:
-    branches: [main]
+    branches: [ main ]
   workflow_dispatch:
 
 permissions:
@@ -15,11 +15,8 @@ env:
   IMAGE_PREFIX: ${{ github.repository }}
 
 jobs:
-  build-and-push:
+  test:
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        service: [discovery-service, gateway-service, user-service, order-service, batch-service]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -27,10 +24,24 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
-      - name: Build with Maven
-        run: |
-          cd ${{ matrix.service }}
-          mvn clean package -DskipTests
+      - name: Build & Test
+        run: ./mvnw -B clean verify
+
+  build-and-push:
+    needs: test
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service: [ discovery-service, gateway-service, user-service, order-service, batch-service ]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Package service
+        run: ./mvnw -B -pl ${{ matrix.service }} -am package -DskipTests
       - name: Log in to GHCR
         uses: docker/login-action@v3
         with:
@@ -48,29 +59,50 @@ jobs:
     needs: build-and-push
     runs-on: ubuntu-latest
     steps:
-      - uses: azure/login@v2
+      - name: Azure login
+        uses: azure/login@v2
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
-      - name: Deploy and Update Container Apps
+      # IMPORTANT: each service has its own port. discovery=8761,
+      # gateway=8080, user=8081, order=8082, batch=8083.
+      # Deploying all internal services on 8080 (the previous behaviour)
+      # caused Container Apps health probes to fail.
+      - name: Deploy internal services (user, order, batch)
         run: |
-          # Internal services (User, Order, Batch)
-          for svc in user-service order-service batch-service; do
+          deploy_internal() {
+            svc="$1"; port="$2"
             az containerapp up \
               --name "$svc" \
               --resource-group rg-microservices-prod \
               --environment aca-env-microservices \
               --image "ghcr.io/${{ env.IMAGE_PREFIX }}/$svc:latest" \
               --ingress internal \
-              --target-port 8080 \
+              --target-port "$port" \
               --min-replicas 1 --max-replicas 5 \
               --cpu 0.5 --memory 1.0Gi \
               --scale-rule-http-concurrency 50
-          done
+          }
+          deploy_internal user-service 8081
+          deploy_internal order-service 8082
+          deploy_internal batch-service 8083
 
-          # Gateway (External facing)
+      - name: Deploy discovery service (internal)
+        run: |
+          az containerapp up \
+            --name discovery-service \
+            --resource-group rg-microservices-prod \
+            --environment aca-env-microservices \
+            --image "ghcr.io/${{ env.IMAGE_PREFIX }}/discovery-service:latest" \
+            --ingress internal \
+            --target-port 8761 \
+            --min-replicas 1 --max-replicas 2 \
+            --cpu 0.5 --memory 1.0Gi
+
+      - name: Deploy gateway (external)
+        run: |
           az containerapp up \
             --name gateway-service \
             --resource-group rg-microservices-prod \
