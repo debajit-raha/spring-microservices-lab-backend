@@ -31,8 +31,8 @@ import java.util.UUID;
 @Slf4j
 public class JobLauncherController {
 
-    private final JobLauncher jobLauncher;
-    private final JobExplorer jobExplorer;
+    private final JobLauncher jobLauncher; // Write side (trigger jobs)
+    private final JobExplorer jobExplorer; // Read side (Queries history)
     private final Job importCustomerJob;
     private final Job parameterizedImportJob;
     private final CustomerStagingRepository stagingRepository;

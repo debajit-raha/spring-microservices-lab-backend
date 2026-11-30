@@ -16,4 +16,9 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,gateway,batch,prometheus
+  endpoint:
+    health:
+      show-details: always
+      probes:
+        enabled: true # CRITICAL: Exposes /liveness and /readiness

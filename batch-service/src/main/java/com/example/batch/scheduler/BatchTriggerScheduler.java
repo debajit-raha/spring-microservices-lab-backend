@@ -7,6 +7,7 @@ import org.springframework.batch.core.Job;
 import org.springframework.batch.core.JobParameters;
 import org.springframework.batch.core.JobParametersBuilder;
 import org.springframework.batch.core.launch.JobLauncher;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -18,6 +19,9 @@ import java.util.UUID;
 @Slf4j
 public class BatchTriggerScheduler {
 
+    @Value("${app.customer.csv-path}")
+    private String csvPath;
+
     private final JobLauncher jobLauncher;
     private final Job parameterizedImportJob;
 
@@ -25,15 +29,16 @@ public class BatchTriggerScheduler {
      * Triggers the CSV import batch job every day at 3:00 AM.
      * The actual processing is done by Spring Batch, not by this scheduler.
      */
-    @Scheduled(cron = "0 0 3 * * ?")
+    @Scheduled(cron = "0 * * * * ?")
     @SchedulerLock(
             name = "dailyCsvImportTrigger",
             lockAtMostFor = "5m",
-            lockAtLeastFor = "1m"
+            lockAtLeastFor = "10s"
     )
     public void triggerDailyImport() {
         String today = LocalDate.now().toString();
-        String inputFile = "/data/imports/customers-" + today + ".csv";
+//        String inputFile = "/data/imports/customers-" + today + ".csv";
+        String inputFile = csvPath;
 
         log.info("Triggering daily CSV import for {}", inputFile);
 

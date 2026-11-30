@@ -33,7 +33,7 @@ spring:
             - id: batch-service-route
               uri: lb://batch-service
               predicates:
-                #                - Path=/order-service/**
+#                - Path=/order-service/**
                 - Path=/api/v1/batch/**
 #              filters:
 #                - StripPrefix=1
@@ -65,7 +65,12 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,gateway
+        include: health,info,gateway,batch,prometheus
+  endpoint:
+    health:
+      show-details: always
+      probes:
+        enabled: true # CRITICAL: Exposes /liveness and /readiness
 
 springdoc:
   api-docs:

@@ -1,0 +1,8 @@
+fullName,email,phone
+John Doe,john.doe@example.com,+1-555-0100
+Jane Smith,jane.smith@example.com,+1-555-0101
+Bob Johnson,bob.johnson@example.com,+1-555-0102
+Alice Williams,alice.williams@example.com,+1-555-0103
+Charlie Brown,charlie.brown@example.com,+1-555-0104
+Invalid Row,not-an-email,+1-555-9999
+Also Bad,missing-at-sign,+1-555-8888
