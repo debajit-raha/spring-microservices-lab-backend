@@ -1,0 +1,87 @@
+# Splunk observability overlay for docker-compose.aws.yml
+#
+# Usage (from repo root):
+#   export DB_PASSWORD=smoketest123 DB_USER=postgres
+#   export SPLUNK_PASSWORD=Changeme123
+#   export SPLUNK_HEC_TOKEN=11111111-1111-1111-1111-111111111111
+#   docker compose -f docker-compose.aws.yml -f observability/splunk/docker-compose.splunk.yml up -d --build
+#
+# HONEST TRADEOFF: when a service uses the docker 'splunk' logging driver, its
+# stdout goes to Splunk instead of the local docker log store, so `docker logs`
+# for that container becomes empty. Use the base file if you want `docker logs`.
+name: microservices-aws
+
+services:
+  splunk:
+    image: splunk/splunk:latest
+    container_name: splunk
+    restart: unless-stopped
+    environment:
+      SPLUNK_START_ARGS: --accept-license
+      SPLUNK_PASSWORD: ${SPLUNK_PASSWORD:-Changeme123}
+      SPLUNK_HEC_TOKEN: ${SPLUNK_HEC_TOKEN:-11111111-1111-1111-1111-111111111111}
+    ports:
+      - "8000:8000"
+      - "8088:8088"
+    networks:
+      - platform
+
+  postgres:
+    logging:
+      driver: splunk
+      options:
+        splunk-url: http://splunk:8088
+        splunk-token: ${SPLUNK_HEC_TOKEN:-11111111-1111-1111-1111-111111111111}
+        splunk-insecureskipverify: "true"
+        splunk-format: json
+        tag: postgres
+
+  discovery-service:
+    logging:
+      driver: splunk
+      options:
+        splunk-url: http://splunk:8088
+        splunk-token: ${SPLUNK_HEC_TOKEN:-11111111-1111-1111-1111-111111111111}
+        splunk-insecureskipverify: "true"
+        splunk-format: json
+        tag: discovery-service
+
+  gateway-service:
+    logging:
+      driver: splunk
+      options:
+        splunk-url: http://splunk:8088
+        splunk-token: ${SPLUNK_HEC_TOKEN:-11111111-1111-1111-1111-111111111111}
+        splunk-insecureskipverify: "true"
+        splunk-format: json
+        tag: gateway-service
+
+  user-service:
+    logging:
+      driver: splunk
+      options:
+        splunk-url: http://splunk:8088
+        splunk-token: ${SPLUNK_HEC_TOKEN:-11111111-1111-1111-1111-111111111111}
+        splunk-insecureskipverify: "true"
+        splunk-format: json
+        tag: user-service
+
+  order-service:
+    logging:
+      driver: splunk
+      options:
+        splunk-url: http://splunk:8088
+        splunk-token: ${SPLUNK_HEC_TOKEN:-11111111-1111-1111-1111-111111111111}
+        splunk-insecureskipverify: "true"
+        splunk-format: json
+        tag: order-service
+
+  batch-service:
+    logging:
+      driver: splunk
+      options:
+        splunk-url: http://splunk:8088
+        splunk-token: ${SPLUNK_HEC_TOKEN:-11111111-1111-1111-1111-111111111111}
+        splunk-insecureskipverify: "true"
+        splunk-format: json
+        tag: batch-service

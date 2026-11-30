@@ -1,0 +1,82 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: batch-csv
+  namespace: microservices
+data:
+  customers.csv: |
+    fullName,email,phone
+    John Doe,john.doe@example.com,+1-555-0100
+    Jane Smith,jane.smith@example.com,+1-555-0101
+    Bob Johnson,bob.johnson@example.com,+1-555-0102
+    Alice Williams,alice.williams@example.com,+1-555-0103
+    Charlie Brown,charlie.brown@example.com,+1-555-0104
+    Charlie Brown,charlie.brown@example.com,+1-555-0104
+    Charlie Brown,charlie1.brown@example.com,+1-555-0104
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: batch-service
+  namespace: microservices
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: batch-service
+  template:
+    metadata:
+      labels:
+        app: batch-service
+    spec:
+      containers:
+        - name: batch-service
+          image: microservices/batch-service:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8083
+          env:
+            - name: SPRING_DATASOURCE_URL
+              value: jdbc:postgresql://postgres:5432/batchdb
+            - name: SPRING_DATASOURCE_USERNAME
+              valueFrom:
+                configMapKeyRef:
+                  name: app-config
+                  key: SPRING_DATASOURCE_USERNAME
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: db-secret
+                  key: DB_PASSWORD
+            - name: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE
+              valueFrom:
+                configMapKeyRef:
+                  name: app-config
+                  key: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE
+            - name: CSV_PATH
+              value: /app/data/imports/customers.csv
+          volumeMounts:
+            - name: csv
+              mountPath: /app/data/imports
+          readinessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8083
+            initialDelaySeconds: 45
+            periodSeconds: 10
+      volumes:
+        - name: csv
+          configMap:
+            name: batch-csv
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: batch-service
+  namespace: microservices
+spec:
+  selector:
+    app: batch-service
+  ports:
+    - port: 8083
+      targetPort: 8083

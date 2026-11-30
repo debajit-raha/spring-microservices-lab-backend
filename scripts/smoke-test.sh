@@ -35,11 +35,12 @@ assert_http() {
   fi
 }
 
-wait_for() {
+# Required readiness: must come up or the test fails.
+wait_for_required() {
   local url="$1" label="$2" tries=60
   echo "Waiting for $label at $url ..."
   for i in $(seq 1 $tries); do
-    if curl -sf "$url" >/dev/null 2>&1; then
+    if curl -sf --max-time 3 "$url" >/dev/null 2>&1; then
       pass "$label is up"
       return 0
     fi
@@ -49,13 +50,31 @@ wait_for() {
   return 1
 }
 
-echo "=== 1. Readiness ==="
-wait_for "$GATEWAY_URL/actuator/health" "gateway-service" || true
+# Optional readiness: direct service ports are only reachable when running
+# docker-compose locally (they are published). In Kubernetes/kind only the
+# gateway is exposed (NodePort), so these are SKIPPED rather than failed.
+wait_for_optional() {
+  local url="$1" label="$2" tries=15
+  echo "Checking $label at $url ..."
+  for i in $(seq 1 $tries); do
+    if curl -sf --max-time 2 "$url" >/dev/null 2>&1; then
+      pass "$label is up"
+      return 0
+    fi
+    sleep 2
+  done
+  echo "  [SKIP] $label not directly reachable (expected in kind; only gateway is exposed)"
+  return 0
+}
 
-# service discovery readiness (direct, internal ports exposed in local compose)
-wait_for "http://localhost:8081/actuator/health" "user-service" || true
-wait_for "http://localhost:8082/actuator/health" "order-service" || true
-wait_for "http://localhost:8083/actuator/health" "batch-service" || true
+echo "=== 1. Readiness ==="
+wait_for_required "$GATEWAY_URL/actuator/health" "gateway-service"
+
+# Direct service readiness: published ports in docker-compose, ClusterIP-only in
+# kind. Non-fatal so the same script works in both environments.
+wait_for_optional "http://localhost:8081/actuator/health" "user-service"
+wait_for_optional "http://localhost:8082/actuator/health" "order-service"
+wait_for_optional "http://localhost:8083/actuator/health" "batch-service"
 
 STAMP=$(date +%s)
 USERNAME="smokeuser_$STAMP"

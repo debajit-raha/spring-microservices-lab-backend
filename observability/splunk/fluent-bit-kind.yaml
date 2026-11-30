@@ -1,0 +1,119 @@
+# Fluent Bit DaemonSet for kind: ships ALL pod logs in the microservices
+# namespace to Splunk HEC. This is the Kubernetes-side equivalent of the docker
+# 'splunk' logging driver used by docker-compose.
+#
+# Usage:
+#   kubectl create secret generic splunk-hec -n microservices \
+#     --from-literal=token=11111111-1111-1111-1111-111111111111
+#   kubectl apply -f observability/splunk/fluent-bit-kind.yaml
+#
+# Replace host with your Splunk HEC address reachable from inside the cluster.
+# For Splunk running via docker-compose on the host, use the kind node gateway
+# IP (run: docker network inspect kind) and port 8088.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: fluent-bit-config
+  namespace: microservices
+data:
+  fluent-bit.conf: |
+    [SERVICE]
+        Flush        1
+        Daemon       Off
+        Log_Level    info
+
+    [INPUT]
+        Name              tail
+        Path              /var/log/containers/*microservices*.log
+        Parser            docker
+        Tag               kube.*
+        Refresh_Interval  5
+        Mem_Buf_Limit     50MB
+        Skip_Long_Lines   On
+
+    [FILTER]
+        Name                kubernetes
+        Match               kube.*
+        Merge_Log           On
+        K8S-Logging.Parser  On
+        K8S-Logging.Exclude On
+
+    [OUTPUT]
+        Name        splunk
+        Match       *
+        Host        ${SPLUNK_HEC_HOST}
+        Port        ${SPLUNK_HEC_PORT}
+        TLS         Off
+        Splunk_Token ${SPLUNK_HEC_TOKEN}
+        Splunk_Send_Raw On
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: fluent-bit
+  namespace: microservices
+  labels:
+    app: fluent-bit
+spec:
+  selector:
+    matchLabels:
+      app: fluent-bit
+  template:
+    metadata:
+      labels:
+        app: fluent-bit
+    spec:
+      serviceAccountName: fluent-bit
+      containers:
+        - name: fluent-bit
+          image: fluent/fluent-bit:3.1
+          env:
+            - name: SPLUNK_HEC_HOST
+              value: splunk.local
+            - name: SPLUNK_HEC_PORT
+              value: "8088"
+            - name: SPLUNK_HEC_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: splunk-hec
+                  key: token
+          volumeMounts:
+            - name: varlog
+              mountPath: /var/log
+            - name: config
+              mountPath: /fluent-bit/etc
+      volumes:
+        - name: varlog
+          hostPath:
+            path: /var/log
+        - name: config
+          configMap:
+            name: fluent-bit-config
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: fluent-bit
+  namespace: microservices
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: fluent-bit-read
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "namespaces"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: fluent-bit-read
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: fluent-bit-read
+subjects:
+  - kind: ServiceAccount
+    name: fluent-bit
+    namespace: microservices

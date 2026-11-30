@@ -1,0 +1,10 @@
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: microservices
+nodes:
+  - role: control-plane
+    extraPortMappings:
+      # Expose the gateway on the host so you can curl http://localhost:8080
+      - containerPort: 30080
+        hostPort: 8080
+        protocol: TCP
