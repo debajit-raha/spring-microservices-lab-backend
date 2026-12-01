@@ -12,7 +12,7 @@ permissions:
 
 env:
   REGISTRY: ghcr.io
-  IMAGE_PREFIX: ${{ github.repository }}
+  RESOURCE_GROUP: rg-microservices-prod
 
 jobs:
   test:
@@ -31,8 +31,11 @@ jobs:
     needs: test
     runs-on: ubuntu-latest
     strategy:
+      # Azure uses the managed Eureka Server for Spring component, so the
+      # discovery-service image is not deployed here. It is still built and
+      # tested by ci.yml for the local/kind/AWS/Oracle deployments.
       matrix:
-        service: [ discovery-service, gateway-service, user-service, order-service, batch-service ]
+        service: [ gateway-service, user-service, order-service, batch-service ]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -40,6 +43,8 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+      - name: Compute lowercase image namespace
+        run: echo "IMAGE_NAMESPACE=${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
       - name: Package service
         run: ./mvnw -B -pl ${{ matrix.service }} -am package -DskipTests
       - name: Log in to GHCR
@@ -53,7 +58,7 @@ jobs:
         with:
           context: ./${{ matrix.service }}
           push: true
-          tags: ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}/${{ matrix.service }}:latest
+          tags: ${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}/${{ matrix.service }}:latest
 
   deploy:
     needs: build-and-push
@@ -66,50 +71,40 @@ jobs:
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
-      # IMPORTANT: each service has its own port. discovery=8761,
-      # gateway=8080, user=8081, order=8082, batch=8083.
-      # Deploying all internal services on 8080 (the previous behaviour)
-      # caused Container Apps health probes to fail.
-      - name: Deploy internal services (user, order, batch)
+      # Infrastructure (Container Apps environment, managed Eureka component,
+      # PostgreSQL Flexible Server, the four container apps and their correct
+      # ports/env vars) is created ONCE by azure/deploy-azure.sh.
+      #
+      # `az containerapp up` does NOT accept --min-replicas/--max-replicas/
+      # --cpu/--memory/--scale-rule-* (the previous workflow used those flags
+      # and failed). We only roll the new image; `update` keeps the ingress,
+      # target-port, env vars and registry credentials created by the script.
+      - name: Compute lowercase image namespace
+        run: echo "IMAGE_NAMESPACE=${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+
+      - name: Ensure Container Apps CLI extension is available
         run: |
-          deploy_internal() {
-            svc="$1"; port="$2"
-            az containerapp up \
+          az config set extension.use_dynamic_install=yes_without_prompt
+          az config set extension.dynamic_install_allow_preview=true
+          az extension add --name containerapp --upgrade --allow-preview >/dev/null
+
+      - name: Verify infrastructure exists
+        run: |
+          az containerapp show --name gateway-service --resource-group "$RESOURCE_GROUP" >/dev/null
+          echo "Container Apps infrastructure found."
+
+      - name: Roll new images (user, order, batch, gateway)
+        run: |
+          set -euo pipefail
+          for svc in user-service order-service batch-service gateway-service; do
+            echo ">>> Updating $svc"
+            az containerapp update \
               --name "$svc" \
-              --resource-group rg-microservices-prod \
-              --environment aca-env-microservices \
-              --image "ghcr.io/${{ env.IMAGE_PREFIX }}/$svc:latest" \
-              --ingress internal \
-              --target-port "$port" \
-              --min-replicas 1 --max-replicas 5 \
-              --cpu 0.5 --memory 1.0Gi \
-              --scale-rule-http-concurrency 50
-          }
-          deploy_internal user-service 8081
-          deploy_internal order-service 8082
-          deploy_internal batch-service 8083
+              --resource-group "$RESOURCE_GROUP" \
+              --image "ghcr.io/${IMAGE_NAMESPACE}/${svc}:latest"
+          done
 
-      - name: Deploy discovery service (internal)
+      - name: Show gateway URL
         run: |
-          az containerapp up \
-            --name discovery-service \
-            --resource-group rg-microservices-prod \
-            --environment aca-env-microservices \
-            --image "ghcr.io/${{ env.IMAGE_PREFIX }}/discovery-service:latest" \
-            --ingress internal \
-            --target-port 8761 \
-            --min-replicas 1 --max-replicas 2 \
-            --cpu 0.5 --memory 1.0Gi
-
-      - name: Deploy gateway (external)
-        run: |
-          az containerapp up \
-            --name gateway-service \
-            --resource-group rg-microservices-prod \
-            --environment aca-env-microservices \
-            --image "ghcr.io/${{ env.IMAGE_PREFIX }}/gateway-service:latest" \
-            --ingress external \
-            --target-port 8080 \
-            --min-replicas 1 --max-replicas 10 \
-            --cpu 0.5 --memory 1.0Gi \
-            --scale-rule-http-concurrency 100
+          az containerapp show --name gateway-service --resource-group "$RESOURCE_GROUP" \
+            --query properties.configuration.ingress.fqdn -o tsv

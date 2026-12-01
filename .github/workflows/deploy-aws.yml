@@ -43,14 +43,58 @@ jobs:
 
       - name: Deploy via SSM Run Command
         run: |
-          aws ssm send-command \
+          set -euo pipefail
+
+          # Quoted heredoc: nothing is expanded locally, the JSON is sent verbatim
+          # to the EC2 instance where the remote shell expands $(...) itself.
+          SSM_PARAMS=$(cat <<'JSON'
+          {"commands":["set -e","cd /opt/spring-microservices-lab","git config --global --add safe.directory /opt/spring-microservices-lab","git fetch origin main","git reset --hard origin/main","test -f .env.aws || { echo \"ERROR: /opt/spring-microservices-lab/.env.aws is missing. Create it first.\"; exit 1; }","sudo dnf install -y java-21-amazon-corretto-devel unzip","export JAVA_HOME=/usr/lib/jvm/java-21-amazon-corretto","./mvnw -B clean package -DskipTests","docker compose --env-file .env.aws -f docker-compose.aws.yml up -d --build","docker image prune -f"]}
+          JSON
+          )
+
+          COMMAND_ID=$(aws ssm send-command \
             --document-name "AWS-RunShellScript" \
             --targets "Key=tag:Role,Values=microservices-backend" \
-            --parameters 'commands=[
-              "cd /opt/spring-microservices-lab",
-              "git pull origin main",
-              "docker compose -f docker-compose.aws.yml up -d --build",
-              "docker image prune -f"
-            ]' \
             --comment "Deploy from GitHub Actions" \
-            --output text
+            --parameters "$SSM_PARAMS" \
+            --query 'Command.CommandId' --output text)
+
+          echo "SSM command id: ${COMMAND_ID}"
+
+          INSTANCE_ID=""
+          for _ in $(seq 1 30); do
+            INSTANCE_ID=$(aws ssm list-command-invocations \
+              --command-id "${COMMAND_ID}" \
+              --query 'CommandInvocations[0].InstanceId' --output text 2>/dev/null || true)
+            if [ -n "${INSTANCE_ID}" ] && [ "${INSTANCE_ID}" != "None" ]; then break; fi
+            sleep 5
+          done
+          if [ -z "${INSTANCE_ID}" ] || [ "${INSTANCE_ID}" = "None" ]; then
+            echo "ERROR: SSM did not target any instance tagged Role=microservices-backend"
+            exit 1
+          fi
+          echo "Target instance: ${INSTANCE_ID}"
+
+          STATUS="Pending"
+          for _ in $(seq 1 80); do
+            STATUS=$(aws ssm get-command-invocation \
+              --command-id "${COMMAND_ID}" --instance-id "${INSTANCE_ID}" \
+              --query Status --output text 2>/dev/null || echo "Pending")
+            echo "status=${STATUS}"
+            case "${STATUS}" in
+              Success|Failed|Cancelled|TimedOut) break ;;
+            esac
+            sleep 15
+          done
+
+          echo "----- remote stdout -----"
+          aws ssm get-command-invocation --command-id "${COMMAND_ID}" \
+            --instance-id "${INSTANCE_ID}" --query StandardOutputContent --output text || true
+          echo "----- remote stderr -----"
+          aws ssm get-command-invocation --command-id "${COMMAND_ID}" \
+            --instance-id "${INSTANCE_ID}" --query StandardErrorContent --output text || true
+
+          if [ "${STATUS}" != "Success" ]; then
+            echo "ERROR: remote deployment finished with status ${STATUS}"
+            exit 1
+          fi

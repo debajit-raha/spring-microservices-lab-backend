@@ -6,10 +6,23 @@ RESOURCE_GROUP="rg-microservices-prod"
 LOCATION="eastus"
 ENVIRONMENT="aca-env-microservices"
 LOG_WORKSPACE="log-microservices"
-ACR_NAME="acrmicroservices$RANDOM"          # must be globally unique
 DB_ADMIN="pgadmin"
-DB_PASSWORD="${DB_PASSWORD:?Set DB_PASSWORD env var}"
+DB_PASSWORD="${DB_PASSWORD:?Set the DB_PASSWORD environment variable}"
 EUREKA_COMPONENT="eureka-component"
+PG_SERVER="psql-microservices-$RANDOM"
+
+# Images are built and pushed to GHCR by .github/workflows/deploy-azure.yml.
+# GHCR image names must be lowercase.
+GITHUB_REPO="${GITHUB_REPO:?Set GITHUB_REPO=owner/repo (lowercase)}"
+IMAGE_NAMESPACE=$(echo "$GITHUB_REPO" | tr '[:upper:]' '[:lower:]')
+GITHUB_ACTOR="${GITHUB_ACTOR:?Set GITHUB_ACTOR=<github-username>}"
+GITHUB_TOKEN="${GITHUB_TOKEN:?Set GITHUB_TOKEN=<ghcr-token with packages:read>}"
+
+# Managed Java components (Eureka) live in the preview containerapp extension.
+# Enable preview installs explicitly so this works non-interactively in CI.
+az config set extension.use_dynamic_install=yes_without_prompt >/dev/null
+az config set extension.dynamic_install_allow_preview=true >/dev/null
+az extension add --name containerapp --upgrade --allow-preview >/dev/null
 
 echo ">>> Creating resource group..."
 az group create --name "$RESOURCE_GROUP" --location "$LOCATION"
@@ -35,18 +48,20 @@ az containerapp env create \
   --logs-workspace-key "$LOG_KEY"
 
 echo ">>> Creating managed Eureka Server component..."
+# The managed component replaces a self-hosted discovery-service on Azure.
+# Apps are connected to it with `--bind`, which injects
+# eureka.client.service-url.defaultZone and related properties automatically.
 az containerapp env java-component eureka-server-for-spring create \
   --environment "$ENVIRONMENT" \
   --resource-group "$RESOURCE_GROUP" \
   --name "$EUREKA_COMPONENT" \
   --min-replicas 1 \
   --max-replicas 1
-# Note: min/max replicas are fixed at 1. Managed Eureka cannot scale.[reference:11]
 
 echo ">>> Creating PostgreSQL Flexible Server (12-month free B1MS)..."
 az postgres flexible-server create \
   --resource-group "$RESOURCE_GROUP" \
-  --name "psql-microservices-$RANDOM" \
+  --name "$PG_SERVER" \
   --location "$LOCATION" \
   --admin-user "$DB_ADMIN" \
   --admin-password "$DB_PASSWORD" \
@@ -58,92 +73,94 @@ az postgres flexible-server create \
 
 PG_HOST=$(az postgres flexible-server show \
   --resource-group "$RESOURCE_GROUP" \
-  --name "psql-microservices-$(az postgres flexible-server list \
-      --resource-group "$RESOURCE_GROUP" \
-      --query '[0].name' -o tsv | sed 's/psql-microservices-//')" \
-  --query fullyQualifiedDomainName -o tsv 2>/dev/null || true)
+  --name "$PG_SERVER" \
+  --query fullyQualifiedDomainName -o tsv)
 
 echo ">>> Creating PostgreSQL databases..."
 for DB in userdb orderdb batchdb; do
   az postgres flexible-server db create \
     --resource-group "$RESOURCE_GROUP" \
-    --server-name "$(az postgres flexible-server list \
-        --resource-group "$RESOURCE_GROUP" --query '[0].name' -o tsv)" \
+    --server-name "$PG_SERVER" \
     --database-name "$DB"
 done
 
 echo ">>> Logging in to GHCR (images are built by GitHub Actions)..."
-# Images will be pushed to ghcr.io/<owner>/<repo>/<service>:latest
-# Replace with your actual GitHub org/repo
-GITHUB_REPO="${GITHUB_REPO:?Set GITHUB_REPO=owner/repo}"
 echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
 
 echo ">>> Deploying services to Container Apps..."
-# Gateway (external ingress)
+
+# ── Gateway (external ingress) ─────────────────────────
 az containerapp create \
   --name gateway-service \
   --resource-group "$RESOURCE_GROUP" \
   --environment "$ENVIRONMENT" \
-  --image "ghcr.io/$GITHUB_REPO/gateway-service:latest" \
+  --image "ghcr.io/$IMAGE_NAMESPACE/gateway-service:latest" \
   --target-port 8080 \
+  --cpu 0.5 --memory 1.0Gi \
   --ingress external \
   --min-replicas 0 --max-replicas 3 \
-  --env-vars \
-      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE="http://$EUREKA_COMPONENT:8761/eureka/" \
+  --bind "$EUREKA_COMPONENT" \
   --registry-server ghcr.io \
   --registry-username "$GITHUB_ACTOR" \
   --registry-password "$GITHUB_TOKEN"
 
-# User Service (internal)
+# ── User Service (internal) ────────────────────────────
 az containerapp create \
   --name user-service \
   --resource-group "$RESOURCE_GROUP" \
   --environment "$ENVIRONMENT" \
-  --image "ghcr.io/$GITHUB_REPO/user-service:latest" \
+  --image "ghcr.io/$IMAGE_NAMESPACE/user-service:latest" \
   --target-port 8081 \
+  --cpu 0.5 --memory 1.0Gi \
   --ingress internal \
   --min-replicas 0 --max-replicas 3 \
+  --bind "$EUREKA_COMPONENT" \
+  --secrets db-password="$DB_PASSWORD" \
   --env-vars \
       SPRING_DATASOURCE_URL="jdbc:postgresql://$PG_HOST:5432/userdb?sslmode=require" \
       SPRING_DATASOURCE_USERNAME="$DB_ADMIN" \
-      SPRING_DATASOURCE_PASSWORD="$DB_PASSWORD" \
-      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE="http://$EUREKA_COMPONENT:8761/eureka/" \
+      SPRING_DATASOURCE_PASSWORD=secretref:db-password \
   --registry-server ghcr.io \
   --registry-username "$GITHUB_ACTOR" \
   --registry-password "$GITHUB_TOKEN"
 
-# Order Service (internal)
+# ── Order Service (internal) ───────────────────────────
 az containerapp create \
   --name order-service \
   --resource-group "$RESOURCE_GROUP" \
   --environment "$ENVIRONMENT" \
-  --image "ghcr.io/$GITHUB_REPO/order-service:latest" \
+  --image "ghcr.io/$IMAGE_NAMESPACE/order-service:latest" \
   --target-port 8082 \
+  --cpu 0.5 --memory 1.0Gi \
   --ingress internal \
   --min-replicas 0 --max-replicas 3 \
+  --bind "$EUREKA_COMPONENT" \
+  --secrets db-password="$DB_PASSWORD" \
   --env-vars \
       SPRING_DATASOURCE_URL="jdbc:postgresql://$PG_HOST:5432/orderdb?sslmode=require" \
       SPRING_DATASOURCE_USERNAME="$DB_ADMIN" \
-      SPRING_DATASOURCE_PASSWORD="$DB_PASSWORD" \
-      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE="http://$EUREKA_COMPONENT:8761/eureka/" \
+      SPRING_DATASOURCE_PASSWORD=secretref:db-password \
   --registry-server ghcr.io \
   --registry-username "$GITHUB_ACTOR" \
   --registry-password "$GITHUB_TOKEN"
 
-# Batch Service (internal)
+# ── Batch Service (internal) ───────────────────────────
+# The sample CSV is baked into the image at /app/data/imports/customers.csv.
 az containerapp create \
   --name batch-service \
   --resource-group "$RESOURCE_GROUP" \
   --environment "$ENVIRONMENT" \
-  --image "ghcr.io/$GITHUB_REPO/batch-service:latest" \
+  --image "ghcr.io/$IMAGE_NAMESPACE/batch-service:latest" \
   --target-port 8083 \
+  --cpu 0.5 --memory 1.0Gi \
   --ingress internal \
   --min-replicas 0 --max-replicas 2 \
+  --bind "$EUREKA_COMPONENT" \
+  --secrets db-password="$DB_PASSWORD" \
   --env-vars \
       SPRING_DATASOURCE_URL="jdbc:postgresql://$PG_HOST:5432/batchdb?sslmode=require" \
       SPRING_DATASOURCE_USERNAME="$DB_ADMIN" \
-      SPRING_DATASOURCE_PASSWORD="$DB_PASSWORD" \
-      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE="http://$EUREKA_COMPONENT:8761/eureka/" \
+      SPRING_DATASOURCE_PASSWORD=secretref:db-password \
       CSV_PATH="/app/data/imports/customers.csv" \
   --registry-server ghcr.io \
   --registry-username "$GITHUB_ACTOR" \

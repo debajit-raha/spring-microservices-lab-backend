@@ -32,7 +32,15 @@ build/
 !**/src/test/**/build/
 
 ### VS Code ###
-.vscode/
+# Keep the Java language server from writing target/classes concurrently with Maven.
+# That race caused intermittent 'No qualifying bean of type ...Mapper' test errors.
+.vscode/*
+!.vscode/settings.json
 
 ### Mac OS ###
 .DS_Store
+
+### Secrets / deployment env files (never commit real credentials) ###
+.env
+.env.aws
+.env.oracle

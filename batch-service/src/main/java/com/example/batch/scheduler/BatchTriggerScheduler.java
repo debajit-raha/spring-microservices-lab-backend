@@ -28,8 +28,11 @@ public class BatchTriggerScheduler {
     /**
      * Triggers the CSV import batch job every day at 3:00 AM.
      * The actual processing is done by Spring Batch, not by this scheduler.
+     *
+     * NOTE: "0 * * * * ?" means EVERY MINUTE. The expression below is the
+     * correct daily 03:00 schedule.
      */
-    @Scheduled(cron = "0 * * * * ?")
+    @Scheduled(cron = "0 0 3 * * ?")
     @SchedulerLock(
             name = "dailyCsvImportTrigger",
             lockAtMostFor = "5m",

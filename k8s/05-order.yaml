@@ -13,6 +13,10 @@ spec:
       labels:
         app: order-service
     spec:
+      initContainers:
+        - name: wait-for-postgres
+          image: postgres:17-alpine
+          command: ["sh", "-c", "until pg_isready -h postgres -p 5432 -U postgres; do sleep 2; done"]
       containers:
         - name: order-service
           image: microservices/order-service:latest

@@ -7,7 +7,7 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${DB_USER:-postgres}
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required - pass --env-file .env.oracle}
     volumes:
       - postgres-data:/var/lib/postgresql/data
       - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
@@ -21,6 +21,7 @@ services:
 
   discovery-service:
     build: ./discovery-service
+    image: ghcr.io/${GHCR_IMAGE_PREFIX:-spring-microservices-lab}/discovery-service:latest
     container_name: discovery-service
     restart: unless-stopped
     ports:
@@ -30,6 +31,7 @@ services:
 
   gateway-service:
     build: ./gateway-service
+    image: ghcr.io/${GHCR_IMAGE_PREFIX:-spring-microservices-lab}/gateway-service:latest
     container_name: gateway-service
     restart: unless-stopped
     depends_on:
@@ -43,6 +45,7 @@ services:
 
   user-service:
     build: ./user-service
+    image: ghcr.io/${GHCR_IMAGE_PREFIX:-spring-microservices-lab}/user-service:latest
     container_name: user-service
     restart: unless-stopped
     depends_on:
@@ -53,7 +56,7 @@ services:
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/userdb
       SPRING_DATASOURCE_USERNAME: ${DB_USER:-postgres}
-      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required - pass --env-file .env.oracle}
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://discovery-service:8761/eureka/
     ports:
       - "8081:8081"
@@ -62,6 +65,7 @@ services:
 
   order-service:
     build: ./order-service
+    image: ghcr.io/${GHCR_IMAGE_PREFIX:-spring-microservices-lab}/order-service:latest
     container_name: order-service
     restart: unless-stopped
     depends_on:
@@ -72,7 +76,7 @@ services:
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/orderdb
       SPRING_DATASOURCE_USERNAME: ${DB_USER:-postgres}
-      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required - pass --env-file .env.oracle}
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://discovery-service:8761/eureka/
     ports:
       - "8082:8082"
@@ -81,6 +85,7 @@ services:
 
   batch-service:
     build: ./batch-service
+    image: ghcr.io/${GHCR_IMAGE_PREFIX:-spring-microservices-lab}/batch-service:latest
     container_name: batch-service
     restart: unless-stopped
     depends_on:
@@ -91,10 +96,13 @@ services:
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/batchdb
       SPRING_DATASOURCE_USERNAME: ${DB_USER:-postgres}
-      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required - pass --env-file .env.oracle}
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://discovery-service:8761/eureka/
+      CSV_PATH: /app/data/imports/customers.csv
     ports:
       - "8083:8083"
+    volumes:
+      - ./batch-service/data:/app/data:ro
     networks:
       - platform
 

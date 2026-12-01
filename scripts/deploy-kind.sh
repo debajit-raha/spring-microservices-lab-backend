@@ -11,6 +11,16 @@
 # Usage: ./scripts/deploy-kind.sh [CLUSTER_NAME]   (default: microservices)
 set -euo pipefail
 
+# Always operate from the repository root, even if invoked from another directory.
+cd "$(dirname "$0")/.."
+
+# Fail fast with a clear message instead of a cryptic Lombok TypeTag error.
+if ! java -version 2>&1 | grep -q 'version "21'; then
+  echo "ERROR: JDK 21 is required (found: $(java -version 2>&1 | head -1))."
+  echo "Set JAVA_HOME to a JDK 21 install and retry."
+  exit 1
+fi
+
 CLUSTER_NAME="${1:-microservices}"
 SERVICES=(discovery-service gateway-service user-service order-service batch-service)
 
@@ -22,9 +32,10 @@ echo ">>> Building all service jars (JDK 21)..."
 echo ">>> Recreating kind cluster '${CLUSTER_NAME}'..."
 kind delete cluster --name "$CLUSTER_NAME" >/dev/null 2>&1 || true
 # The config file has name: microservices; substitute if a custom name is used.
-sed "s/^name: .*/name: ${CLUSTER_NAME}/" k8s/kind-config.yaml > /tmp/kind-config.$$.yaml
-kind create cluster --config /tmp/kind-config.$$.yaml
-rm -f /tmp/kind-config.$$.yaml
+KIND_CONFIG=$(mktemp)
+sed "s/^name: .*/name: ${CLUSTER_NAME}/" k8s/kind-config.yaml > "$KIND_CONFIG"
+kind create cluster --config "$KIND_CONFIG"
+rm -f "$KIND_CONFIG"
 
 # Point kubectl at the right cluster. This is critical: an unset/stale context
 # makes 'kubectl apply' target the wrong cluster.

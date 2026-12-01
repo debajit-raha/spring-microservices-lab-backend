@@ -13,6 +13,11 @@ spec:
       labels:
         app: user-service
     spec:
+      initContainers:
+        # Wait for PostgreSQL before starting Flyway, avoiding restart loops.
+        - name: wait-for-postgres
+          image: postgres:17-alpine
+          command: ["sh", "-c", "until pg_isready -h postgres -p 5432 -U postgres; do sleep 2; done"]
       containers:
         - name: user-service
           image: microservices/user-service:latest
