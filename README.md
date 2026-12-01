@@ -127,6 +127,9 @@ Run a single module:
 
 ## 3. Deploy to local Kubernetes (kind)
 
+> Full standalone guide for both Compose and kind, including every manual step:
+> **[docs/DEPLOY-LOCAL.md](docs/DEPLOY-LOCAL.md)**.
+
 Kind runs a real Kubernetes node inside Docker. Only the gateway is exposed on
 the host at http://localhost:8080 (via NodePort 30080 mapped to host port 8080).
 The other services stay ClusterIP-internal, which mirrors production.
@@ -256,6 +259,10 @@ kind delete cluster --name microservices
 
 ## 4. Deploy to AWS (EC2 + Docker Compose, via GitHub Actions)
 
+> Full standalone guide with registration, IAM/OIDC, EC2 console fields,
+> credential lookup commands, image build, secrets and verification:
+> **[docs/DEPLOY-AWS.md](docs/DEPLOY-AWS.md)**.
+
 Workflow file: .github/workflows/deploy-aws.yml. It runs the tests, then deploys
 over AWS Systems Manager (SSM) to an EC2 instance tagged Role=microservices-backend.
 
@@ -349,6 +356,10 @@ Open port 8080 in the instance security group if you want external access.
 
 ## 5. Deploy to Azure (Container Apps, via GitHub Actions)
 
+> Full standalone guide with registration, service principal + federated
+> credential, GHCR token, image build/push, every portal field, secrets and
+> verification: **[docs/DEPLOY-AZURE.md](docs/DEPLOY-AZURE.md)**.
+
 Workflow file: .github/workflows/deploy-azure.yml. It builds four service images
 (gateway, user, order, batch), pushes them to GHCR, and rolls them onto the
 Container Apps created by azure/deploy-azure.sh.
@@ -382,10 +393,12 @@ az account show --query "{name:name, id:id, tenant:tenantId}" -o table
 az ad sp create-for-rbac \
   --name github-actions-aca \
   --role Contributor \
-  --scopes /subscriptions/<YOUR_SUBSCRIPTION_ID>
+  --scopes /subscriptions/<YOUR_SUBSCRIPTION_ID> \
+  --create-password false
 ~~~
 
-This prints `appId` (client id), `tenant`, and `password` is no longer needed.
+`--create-password false` means no client secret is created at all. The output
+contains `appId` (client id) and `tenant`; those are the only values you need.
 Create a federated credential trusted by this repository's main branch:
 
 ~~~bash
@@ -488,6 +501,10 @@ az group delete --name rg-microservices-prod --yes --no-wait
 ---
 
 ## 6. Deploy to Oracle Cloud (Always Free VM, via GitHub Actions)
+
+> Full standalone guide with registration, Ampere VM fields, VCN + OS firewall
+> rules, SSH keys, ARM64 builds, secrets and verification:
+> **[docs/DEPLOY-ORACLE.md](docs/DEPLOY-ORACLE.md)**.
 
 Workflow file: .github/workflows/deploy-oracle.yml. It runs on an Always Free
 Ampere A1 (ARM64) VM and uses docker-compose.oracle.yml.
@@ -690,382 +707,49 @@ Cloud deployments (AWS, Azure, Oracle) were **not executed here** because that
 requires your accounts, credentials, and paid/free-tier resources. Their
 workflows were validated statically (actionlint) and against the Azure CLI's
 actual accepted flags. The fixes above address the concrete failures that were
-present. Run the runbook below to verify them against your own accounts.
+present. Use the standalone guides in section 12 to verify them against your own
+accounts.
 
 ---
 
-## 12. End-to-end showcase runbook (registration -> live verification)
-
-Use this as a script for a demo or a lab recording. Every block is copy/paste
-ready; replace values in `<ANGLE_BRACKETS>`. Commands are ordered so each step
-produces evidence for the next.
-
-### 12.1 Environment / cost summary (be honest in the demo)
-
-| Target | What actually runs | Free-tier reality |
-|--------|--------------------|-------------------|
-| Local kind | 6 pods (Postgres + 5 Spring apps) | Completely free; needs Docker + ~4 GB RAM |
-| Docker Compose | 6 containers | Completely free |
-| AWS EC2 | 6 containers | t3.micro (1 GB) is NOT enough. t3.small/t3.medium are paid; the 12-month free tier only covers t2/t3.micro |
-| Azure Container Apps | 4 apps + managed Eureka + PG B1MS | Container Apps has a monthly free grant; the Eureka component is always-on; PG B1MS free for 12 months |
-| Oracle Always Free | 6 containers on Ampere A1 | Genuinely free if you stay within 4 OCPU / 24 GB and the boot-volume allowance |
-
-### 12.2 GitHub account, repository, and CI
-
-1. Register at https://github.com/signup and verify the email.
-2. Install and authenticate the CLI:
-
-~~~bash
-# macOS
-brew install gh
-# Ubuntu/Debian
-# sudo apt-get install -y gh
-
-gh auth login          # choose GitHub.com -> HTTPS -> browser
-gh auth status
-~~~
-
-3. Create the repository and push this project:
-
-~~~bash
-git init
-git add .
-git commit -m "initial commit"
-gh repo create spring-microservices-lab --private --source=. --remote=origin --push
-~~~
-
-4. Confirm CI runs locally first, then remotely:
-
-~~~bash
-export JAVA_HOME=$(/usr/libexec/java_home -v 21)   # macOS
-./mvnw -B clean verify                             # expect 33 tests, BUILD SUCCESS
-
-gh workflow run "CI - Build & Test"
-gh run list --workflow "CI - Build & Test" --limit 1
-gh run watch
-gh run download --name surefire-reports   # optional evidence
-~~~
-
-CI evidence to show: the green run, 33 tests, and the five docker-build matrix
-jobs.
-
-### 12.3 Local kind (the reference end-to-end demo)
-
-~~~bash
-# tools (macOS)
-brew install --cask docker
-brew install kind kubectl jq openjdk@21
-
-export JAVA_HOME=$(/usr/libexec/java_home -v 21)
-java -version
-
-./scripts/deploy-kind.sh
-kubectl get pods -n microservices
-kubectl get svc -n microservices
-
-./scripts/smoke-test.sh http://localhost:8080
-# Expected: PASSED: 14 FAILED: 0, with 3 [SKIP] direct-port checks
-
-# Prove the batch job actually wrote rows and completed
-kubectl exec -n microservices deploy/postgres -- \
-  psql -U postgres -d batchdb -c "SELECT count(*) FROM customer_staging;"
-kubectl exec -n microservices deploy/postgres -- \
-  psql -U postgres -d batchdb -c \
-  "SELECT job_execution_id,status,exit_code FROM batch_job_execution ORDER BY job_execution_id DESC LIMIT 5;"
-
-# Prove discovery, correlation id, and metrics
-kubectl port-forward -n microservices svc/discovery-service 8761:8761 &
-curl -s http://localhost:8761/eureka/apps | head
-curl -s -D - -o /dev/null http://localhost:8080/api/v1/users | grep -i x-correlation-id
-kubectl port-forward -n microservices svc/gateway-service 8080:8080 &
-curl -s http://localhost:8080/actuator/prometheus | head
-
-kind delete cluster --name microservices
-~~~
-
-What to say while this runs: only the gateway is exposed (NodePort 30080 mapped
-to host 8080); user/order/batch/discovery are ClusterIP. The smoke test exercises
-gateway -> user, gateway -> order -> Feign -> user, and gateway -> batch -> CSV.
-
-### 12.4 AWS (EC2 + Docker Compose + SSM + OIDC)
-
-**Registration**
-
-1. Sign up: https://portal.aws.amazon.com/billing/signup (card required even for
-   free tier; set a budget alert).
-2. Enable MFA on the root account, then create an admin IAM user for daily use.
-3. Install and configure the CLI:
-
-~~~bash
-brew install awscli        # or: pipx install awscli
-aws configure              # access key, secret, region, output=json
-aws sts get-caller-identity
-~~~
-
-**GitHub OIDC role (one time)**
-
-~~~bash
-ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
-
-aws iam create-open-id-connect-provider \
-  --url https://token.actions.githubusercontent.com \
-  --client-id-list sts.amazonaws.com \
-  --thumbprint-list 6938fd4d98bab03faadb97b34396831e3780aea1
-
-cat > trust.json <<EOF
-{
-  "Version": "2012-10-17",
-  "Statement": [{
-    "Effect": "Allow",
-    "Principal": {"Federated": "arn:aws:iam::${ACCOUNT_ID}:oidc-provider/token.actions.githubusercontent.com"},
-    "Action": "sts:AssumeRoleWithWebIdentity",
-    "Condition": {
-      "StringEquals": {
-        "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-        "token.actions.githubusercontent.com:sub": "repo:<OWNER>/<REPO>:ref:refs/heads/main"
-      }
-    }
-  }]
-}
-EOF
-
-aws iam create-role --role-name GitHubActionsDeployRole \
-  --assume-role-policy-document file://trust.json
-rm -f trust.json
-
-cat > ssm-policy.json <<'EOF'
-{
-  "Version": "2012-10-17",
-  "Statement": [{
-    "Effect": "Allow",
-    "Action": ["ssm:SendCommand", "ssm:GetCommandInvocation", "ssm:ListCommandInvocations"],
-    "Resource": "*"
-  }]
-}
-EOF
-aws iam put-role-policy --role-name GitHubActionsDeployRole \
-  --policy-name DeployViaSsm --policy-document file://ssm-policy.json
-rm -f ssm-policy.json
-~~~
-
-Set the repository variable used by the workflow:
-
-~~~bash
-gh variable set AWS_DEPLOY_ROLE_ARN \
-  --body "arn:aws:iam::${ACCOUNT_ID}:role/GitHubActionsDeployRole"
-gh variable set AWS_REGION --body "us-east-1"
-~~~
-
-**EC2 instance (console or CLI)**
-
-Console: EC2 -> Launch instance -> Amazon Linux 2023 -> t3.medium -> create/choose
-a key pair -> allow SSH from your IP and TCP 8080 from your IP -> Advanced ->
-IAM instance profile: create a role with `AmazonSSMManagedInstanceCore` -> add
-tag `Role=microservices-backend`.
-
-CLI equivalent (fill in your subnet and security group):
-
-~~~bash
-aws ec2 create-security-group --group-name microservices-sg \
-  --description "microservices lab" --vpc-id <VPC_ID>
-aws ec2 authorize-security-group-ingress --group-name microservices-sg \
-  --protocol tcp --port 22 --cidr <YOUR_IP>/32
-aws ec2 authorize-security-group-ingress --group-name microservices-sg \
-  --protocol tcp --port 8080 --cidr <YOUR_IP>/32
-
-AMI_ID=$(aws ec2 describe-images --owners amazon \
-  --filters "Name=name,Values=al2023-ami-2023.*-x86_64" "Name=state,Values=available" \
-  --query 'sort_by(Images,&CreationDate)[-1].ImageId' --output text)
-
-aws ec2 run-instances --image-id "$AMI_ID" --instance-type t3.medium \
-  --iam-instance-profile Name=<INSTANCE_PROFILE_NAME> \
-  --security-group-ids <SG_ID> --subnet-id <SUBNET_ID> \
-  --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=microservices},{Key=Role,Value=microservices-backend}]'
-~~~
-
-**Bootstrap the instance** (SSM Session Manager, no SSH key needed):
-
-~~~bash
-# On the instance
-sudo dnf install -y docker git unzip java-21-amazon-corretto-devel
-sudo systemctl enable --now docker
-sudo usermod -aG docker ec2-user
-sudo mkdir -p /usr/libexec/docker/cli-plugins
-sudo curl -SL https://github.com/docker/compose/releases/latest/download/docker-compose-linux-x86_64 \
-  -o /usr/libexec/docker/cli-plugins/docker-compose
-sudo chmod +x /usr/libexec/docker/cli-plugins/docker-compose
-
-sudo mkdir -p /opt/spring-microservices-lab
-sudo chown ec2-user:ec2-user /opt/spring-microservices-lab
-git clone https://github.com/<OWNER>/<REPO>.git /opt/spring-microservices-lab
-
-cat > /opt/spring-microservices-lab/.env.aws <<'EOF'
-DB_USER=postgres
-DB_PASSWORD=ChangeMeStrongPassword
-EOF
-chmod 600 /opt/spring-microservices-lab/.env.aws
-~~~
-
-**Deploy and verify**
-
-~~~bash
-git push origin main          # triggers tests -> OIDC -> SSM
-gh run list --workflow "Deploy Backend to AWS EC2" --limit 1
-gh run watch
-
-# The workflow waits for SSM and fails on error. Verify from your machine:
-ssh ec2-user@<EC2_PUBLIC_IP> \
-  "cd /opt/spring-microservices-lab && docker compose --env-file .env.aws -f docker-compose.aws.yml ps"
-./scripts/smoke-test.sh http://<EC2_PUBLIC_IP>:8080
-~~~
-
-What to show: the workflow log with the SSM command id and remote stdout, the
-six running containers, and 17/17 smoke checks.
-
-### 12.5 Azure (Container Apps + managed Eureka + PostgreSQL)
-
-**Registration**
-
-1. Sign up: https://azure.microsoft.com/free (free credits + 12-month services).
-2. Install and log in:
-
-~~~bash
-brew install azure-cli        # or: curl -sL https://aka.ms/InstallAzureCLIDeb | sudo bash
-az login
-az account list --output table
-az account set --subscription <SUBSCRIPTION_ID>
-~~~
-
-**Service principal + federated credential**
-
-~~~bash
-az ad sp create-for-rbac --name github-actions-aca \
-  --role Contributor --scopes /subscriptions/<SUBSCRIPTION_ID>
-# note appId and tenant from the output
-
-cat > gh-oidc.json <<'EOF'
-{
-  "name": "github-main",
-  "issuer": "https://token.actions.githubusercontent.com",
-  "subject": "repo:<OWNER>/<REPO>:ref:refs/heads/main",
-  "audiences": ["api://AzureADTokenExchange"]
-}
-EOF
-az ad app federated-credential create --id <APP_ID> --parameters gh-oidc.json
-rm -f gh-oidc.json
-
-gh secret set AZURE_CLIENT_ID --body "<APP_ID>"
-gh secret set AZURE_TENANT_ID --body "<TENANT_ID>"
-gh secret set AZURE_SUBSCRIPTION_ID --body "<SUBSCRIPTION_ID>"
-~~~
-
-**Create infrastructure (once)**
-
-~~~bash
-read -r -s GITHUB_TOKEN && export GITHUB_TOKEN   # paste a PAT with read:packages
-export DB_PASSWORD='ChangeMeStrongPassword'
-export GITHUB_REPO='<OWNER>/<REPO>'
-export GITHUB_ACTOR='<GITHUB_USERNAME>'
-./azure/deploy-azure.sh
-~~~
-
-**Deploy and verify**
-
-~~~bash
-git push origin main
-gh workflow run "Deploy Backend to Azure Container Apps"
-gh run watch
-
-GATEWAY=$(az containerapp show --name gateway-service \
-  --resource-group rg-microservices-prod \
-  --query properties.configuration.ingress.fqdn -o tsv)
-echo "https://$GATEWAY"
-./scripts/smoke-test.sh "https://$GATEWAY"
-
-az containerapp list --resource-group rg-microservices-prod \
-  --query '[].{name:name,fqdn:properties.configuration.ingress.fqdn,replicas:properties.template.scale.minReplicas}' -o table
-
-az group delete --name rg-microservices-prod --yes --no-wait   # cleanup / stop billing
-~~~
-
-Expected: 14 PASSED, 3 direct-port [SKIP] (internal services are not exposed).
-The gateway FQDN is the only public endpoint.
-
-### 12.6 Oracle Cloud (Always Free Ampere A1)
-
-**Registration**
-
-1. Sign up: https://signup.oraclecloud.com (Always Free resources; card for
-   identity verification).
-2. Create an Always Free Ampere A1 VM (Ubuntu 22.04/24.04), download the SSH key.
-3. In the VCN security list add ingress: TCP 8080 from 0.0.0.0/0 (optionally
-   8081-8083 if you want direct checks).
-
-~~~bash
-chmod 600 ~/Downloads/<ORACLE_KEY>.key
-ssh -i ~/Downloads/<ORACLE_KEY>.key ubuntu@<ORACLE_VM_IP>
-~~~
-
-**Bootstrap the VM**
-
-~~~bash
-sudo apt-get update
-sudo apt-get install -y docker.io docker-compose-plugin git
-sudo systemctl enable --now docker
-sudo usermod -aG docker ubuntu
-newgrp docker       # or log out/in
-
-cd ~
-git clone https://github.com/<OWNER>/<REPO>.git spring-microservices-lab
-cd spring-microservices-lab
-cat > .env.oracle <<'EOF'
-DB_USER=postgres
-DB_PASSWORD=ChangeMeStrongPassword
-EOF
-chmod 600 .env.oracle
-~~~
-
-**GitHub secrets**
-
-~~~bash
-gh secret set ORACLE_VM_IP --body "<ORACLE_VM_IP>"
-gh secret set ORACLE_SSH_KEY < ~/Downloads/<ORACLE_KEY>.key
-~~~
-
-**Deploy and verify**
-
-~~~bash
-git push origin main
-gh workflow run "Deploy Backend to Oracle"
-gh run watch
-
-ssh ubuntu@<ORACLE_VM_IP> \
-  "cd ~/spring-microservices-lab && docker compose --env-file .env.oracle -f docker-compose.oracle.yml ps"
-./scripts/smoke-test.sh http://<ORACLE_VM_IP>:8080
-~~~
-
-Expected: five ARM64 images pulled from GHCR, six containers up, 17/17 smoke
-checks (all ports are published on this VM). The workflow builds `linux/arm64`
-images; if you accidentally use an AMD VM, change `platforms` in
-deploy-oracle.yml to `linux/amd64`.
-
-### 12.7 Final demo checklist
-
-~~~bash
-# 1. Code quality gate
-./mvnw -B clean verify                       # 33 tests
-
-# 2. Static checks used in this review
-actionlint .github/workflows/*.yml
-shellcheck scripts/*.sh azure/*.sh docker/postgres/init/*.sh
-
-# 3. Local end-to-end
-./scripts/deploy-kind.sh
-./scripts/smoke-test.sh http://localhost:8080  # 14 PASSED
-kind delete cluster --name microservices
-
-# 4. Cloud
-gh run list --limit 5
-# then run the smoke test against the AWS/Azure/Oracle URL
-~~~
+## 12. Detailed, standalone deployment guides
+
+The long end-to-end runbooks now live in separate files. Each file is
+self-contained: registration, credentials, every command, every value to replace,
+where to find each value, image build, secrets, deploy, verification, and cleanup.
+No file depends on another.
+
+| Guide | What it covers |
+|-------|----------------|
+| [docs/DEPLOY-LOCAL.md](docs/DEPLOY-LOCAL.md) | Docker Compose and kind, all manual steps, image build, 17/17 and 14/14 expected results |
+| [docs/DEPLOY-AWS.md](docs/DEPLOY-AWS.md) | AWS signup, IAM admin, OIDC provider/role, EC2 console fields + CLI, SSM, image build on the instance, GitHub variable, verification |
+| [docs/DEPLOY-AZURE.md](docs/DEPLOY-AZURE.md) | Azure signup, service principal + federated credential, GHCR token, image build/push, `azure/deploy-azure.sh`, full portal field list, GitHub secrets, verification |
+| [docs/DEPLOY-ORACLE.md](docs/DEPLOY-ORACLE.md) | Oracle signup, Always Free Ampere VM, VCN + OS firewall rules, SSH keys, ARM64 image build, GitHub secrets, verification |
+| [docs/RUN-CI-WITH-ACT.md](docs/RUN-CI-WITH-ACT.md) | Running GitHub Actions locally with Docker + `act`: exact commands, what works, what cannot work, the verified failure on this machine, and the reliable alternative |
+
+Quick decision guide:
+
+- No cloud account, want everything running now: `docs/DEPLOY-LOCAL.md`.
+- Want the only genuinely free full-stack cloud: `docs/DEPLOY-ORACLE.md`.
+- Want serverless containers on Azure: `docs/DEPLOY-AZURE.md`.
+- Want a single VM on AWS: `docs/DEPLOY-AWS.md`.
+- Want to know whether GitHub Actions can run on your laptop: `docs/RUN-CI-WITH-ACT.md`.
+
+### 12.1 Honest free-tier summary
+
+| Target | Can it run this full stack for free indefinitely? | Why |
+|--------|--------------------------------------------------|-----|
+| Local Compose / kind | Yes | Your own machine |
+| Oracle Always Free | Yes | 4 OCPU / 24 GB Ampere A1 allowance |
+| AWS free tier | No | t2/t3.micro has 1 GB RAM; the stack needs ~3-4 GB |
+| Azure free account | No | 12-month PostgreSQL offer, monthly Container Apps grant, always-on Eureka |
+
+### 12.2 Secrets locations (one-line index; details in each guide)
+
+| Target | Where secrets live |
+|--------|--------------------|
+| AWS | `/opt/spring-microservices-lab/.env.aws` on EC2; GitHub **variable** `AWS_DEPLOY_ROLE_ARN` (no AWS secret key in GitHub) |
+| Azure | GitHub secrets `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`; DB password stored by `azure/deploy-azure.sh` as the Container App secret `db-password` |
+| Oracle | `~/spring-microservices-lab/.env.oracle` on the VM; GitHub secrets `ORACLE_VM_IP`, `ORACLE_SSH_KEY` |
+| Local | `.env.aws` (Compose only); `k8s/00-namespace.yaml` Secret for kind |
 

@@ -44,3 +44,9 @@ build/
 .env
 .env.aws
 .env.oracle
+.secrets
+.vars
+gh-oidc.json
+trust.json
+ssm-policy.json
+*.pem
