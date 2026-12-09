@@ -17,8 +17,10 @@ cd "$(dirname "$0")/.."
 # Fail fast with a clear message instead of a cryptic Lombok TypeTag error.
 if ! java -version 2>&1 | grep -q 'version "21'; then
   echo "ERROR: JDK 21 is required (found: $(java -version 2>&1 | head -1))."
-  echo "Set JAVA_HOME to a JDK 21 install and retry."
-  exit 1
+  echo "Setting JAVA_HOME to a JDK 21 install and retry."
+  export JAVA_HOME=$(/usr/libexec/java_home -v 21)   # macOS
+  export PATH="$JAVA_HOME/bin:$PATH"
+#  exit 1
 fi
 
 CLUSTER_NAME="${1:-microservices}"

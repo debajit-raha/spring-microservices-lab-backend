@@ -9,6 +9,7 @@
 #   GATEWAY_URL defaults to http://localhost:8080
 set -euo pipefail
 
+#Bash parameter expansion
 GATEWAY_URL="${1:-http://localhost:8080}"
 USER_URL="$GATEWAY_URL/api/v1/users"
 ORDER_URL="$GATEWAY_URL/api/v1/orders"
@@ -16,10 +17,16 @@ BATCH_URL="$GATEWAY_URL/api/v1/batch"
 
 # Derive scheme+host from the gateway URL so the optional direct-port checks
 # look at the same machine you are testing (localhost, kind, or a remote VM).
+#GATEWAY_URL = "http://192.168.1.6:8080/api"
+
 SCHEME="${GATEWAY_URL%%://*}"
+# SCHEME = "http"
 HOSTPORT="${GATEWAY_URL#*://}"
+#HOSTPORT = 192.168.1.6:8080/api
 HOST="${HOSTPORT%%/*}"
+#HOST = 192.168.1.6:8080
 HOST="${HOST%%:*}"
+# HOST = 192.168.1.6
 
 PASS=0
 FAIL=0

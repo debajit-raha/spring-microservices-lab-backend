@@ -102,6 +102,83 @@ The image namespace and the VM clone URL use `<OWNER>/<REPO>`.
 ## 3. Create the VCN and networking
 
 The simplest path is the VCN wizard.
+The details you are looking for (Public Subnet CIDR, Private Subnet CIDR, and the DNS hostname option) are not on this specific screen. The page you are currently on is the **manual VCN creation form**, which only sets up the core VCN and its main IP address range.
+
+In Oracle Cloud (OCI), the setup involves two main steps: creating the VCN first, and then creating the subnets. Here is how to find or configure the remaining details:
+
+### 1. VCN CIDR Block (Already on your screen)
+You have already completed this step in the screenshot. In the **"IPv4 CIDR Blocks"** section, you have entered **`10.0.0.0/16`**. Leave this as is.
+
+### 2. Public Subnet CIDR & Private Subnet CIDR
+These are not configured on the current page. You have two options to set these up:
+
+- **Option A: Use the VCN Wizard (Recommended)**
+  This is the easiest method because it creates the VCN, subnets, and internet gateway all at once. 
+  - Click **Cancel** on the current page.
+  - On the main Virtual Cloud Networks page, look for the button labeled **"Start VCN Wizard"**.
+  - Choose **"Create VCN with Internet Connectivity"** and click **Start VCN Wizard**.
+  - A new form will open where you can fill in the **Public Subnet CIDR Block** (`10.0.0.0/24`) and the **Private Subnet CIDR Block** (`10.0.1.0/24`) in their respective fields.
+
+- **Option B: Create Subnets Manually (After creating the VCN)**
+  If you click **Create VCN** at the bottom of your current screen, you will be taken to the VCN's details page.
+  - On that page, look for the **"Subnets"** section under Resources and click **"Create Subnet"**.
+  - Repeat this process twice to create your public subnet (`10.0.0.0/24`) and your private subnet (`10.0.1.0/24`).
+
+### 3. Use DNS Hostnames in this VCN (Checked)
+This setting is also not on your current screen; it is located in the **Advanced Options** or **DNS** section of the creation process.
+- **If you use the VCN Wizard:** You will see an option labeled **"Use DNS Hostnames in this VCN"** directly on the configuration page—simply check the box.
+- **If you create the VCN manually:** After you click "Create VCN" on your current screen, go to the VCN's details page, click **"Edit"** (or "Edit DNS"), and you should find the checkbox to enable DNS hostnames.
+
+### Summary
+To avoid missing any of these settings, I recommend clicking **Cancel** and using the **"Start VCN Wizard"** instead of the manual "Create VCN" button. The wizard is designed specifically to guide you through entering all these details (VCN CIDR, subnet CIDRs, and DNS options) in one single flow.
+
+Let me know if you need help locating the VCN Wizard button or walking through the wizard steps!
+Here is the easiest way to understand cloud networking terms. Let's imagine your new **VCN (Virtual Cloud Network)** as a giant, private **Island Resort**. 
+
+Here is the story of your island:
+
+### 1. The Big Pieces (The Island)
+*   **VCN (Virtual Cloud Network):** The entire private island you just bought. No one can get on it unless you say so.
+*   **CIDR Block (10.0.0.0/16):** The official postal code and street map for your island. It defines how many "houses" (IP addresses) can exist on the island.
+*   **Subnets:** Neighborhoods on the island. The wizard created two for you:
+    *   **Public Subnet (10.0.0.0/24):** The **Beachfront Tourist Area**. This is open to the public internet. Anyone can walk in from the ocean if the gates are open.
+    *   **Private Subnet (10.0.1.0/24):** The **Staff Quarters & Safe Room**. This is hidden in the jungle. No one from the outside world can see or reach it.
+
+### 2. The Topic: Ingress vs. Egress (The Doors)
+*   **Ingress (Incoming Traffic):** Think of this as the **Front Door**. It is a set of rules deciding **who is allowed to come INTO your island or houses.** 
+    *   *Example from your setup:* Your Security List says "Ingress from Port 22 is allowed." This means the guard will let in IT workers (SSH traffic) through the front door.
+*   **Egress (Outgoing Traffic):** Think of this as the **Back Door**. It is a set of rules deciding **who or what is allowed to LEAVE your island.**
+    *   *Example from your setup:* Your rules say "Egress to 0.0.0.0/0 (anywhere)." This means your staff is allowed to leave the island to go buy groceries in the outside world.
+
+### 3. The Supporting Cast (How they work together)
+*   **Security Lists:** These are the **Bouncers / Security Guards** standing at the doors. They hold a clipboard with the Ingress and Egress rules. If someone tries to enter, the bouncer checks the list. If they aren't on the list, they are kicked out. 
+*   **Route Tables:** This is the **Island Map**. It has road signs pointing to bridges. 
+    *   *Sign 1:* "Want to go to the outside internet? Take the bridge called Internet Gateway."
+    *   *Sign 2:* "Want to go to the private staff area? Take this secret path called NAT Gateway."
+*   **Gateways (The Bridges):**
+    *   **Internet Gateway (IG):** The main, public bridge connecting your island to the rest of the world. Your **Public Subnet** uses this.
+    *   **NAT Gateway:** A clever one-way secret tunnel. It lets people in the **Private Subnet** walk out to the public internet to download updates, but people on the internet CANNOT walk back in through the tunnel.
+    *   **Service Gateway:** A private VIP tunnel that connects your island directly to the "Oracle Mall" (Oracle Services) without ever going on the public internet.
+
+### 🏝️ The Real Story (Putting it together)
+Imagine a tourist wants to visit your website (which lives on your **Public Subnet**). 
+1. The tourist sails across the ocean and arrives at the **Internet Gateway** (the main bridge). 
+2. They reach the front gate, where the **Security Bouncer (Security List)** looks at the **Ingress rules**. 
+3. The bouncer says, "Yes, Port 80 (HTTP web traffic) is allowed. Come on in!"
+4. The tourist explores the **Public Subnet** beachfront.
+
+Meanwhile, in the **Private Subnet** (Staff Quarters):
+1. The staff needs to download a security update from the internet. 
+2. The **Route Table (Map)** tells them to use the **NAT Gateway**.
+3. They walk through the secret tunnel to the outside, grab the update, and walk back inside. 
+4. If a random hacker from the internet tries to follow them into the tunnel, the tunnel blocks them. The hacker can *never* reach the Private Subnet. 
+
+**So, in short:**
+*   **Ingress** = Rules for who can come IN.
+*   **Egress** = Rules for who can go OUT.
+*   **Security Lists** = The guards enforcing those rules.
+*   **Route Tables** = The maps telling traffic where to drive.
+
 
 1. Console menu > **Networking** > **Virtual Cloud Networks** >
    **Start VCN Wizard**.
@@ -119,6 +196,60 @@ The simplest path is the VCN wizard.
 1. Networking > Virtual Cloud Networks > `microservices-vcn` >
    **Security Lists** > **Default Security List for microservices-vcn**.
 2. **Add Ingress Rules** for each row (leave egress default):
+**Detailed answer:** **No, what you have in the screenshot is NOT enough.** You absolutely must do the steps listed in your text (Step 3.1) if you want your applications to work and for the smoke test to run.
+
+Right now, your island resort has a massive problem: **The gates are locked to the outside world.** 
+
+Here is the brutal truth: The default OCI Security List is a "lockdown" state. It only lets *you* (the IT admin) in through the SSH door (Port 22) so you can build the resort. It blocks everything else. No tourists (web traffic) can come in.
+
+Here is the real-life story analogy to explain exactly what you need to do and why.
+
+---
+
+### 🏝️ The Story of the Resort Gates (Your Security List)
+
+Imagine your VCN is the Island Resort. The **Security List** is the head bouncer at the front gate. 
+Your current screenshot shows the bouncer has a list with only one rule: *"Let the IT worker in through Door 22 (SSH)."*
+
+If you want the resort to actually function for guests, you need to add more doors to the bouncer's list (**Add Ingress Rules**). 
+
+#### 1. Port 8080: The Main Reception Desk (Gateway)
+*   **The Rule:** `0.0.0.0/0` to `TCP Port 8080`.
+*   **The Analogy:** This is the **Main Lobby Front Door**. `0.0.0.0/0` means "The Entire World." You are telling the bouncer, "Let anyone from the outside world come to the Main Lobby (Port 8080) so they can check in."
+*   **Why it matters:** This is your main web application (the "gateway"). If you don't open this, the smoke test will fail completely because the test can't even see the front door.
+
+#### 2. Ports 8081, 8082, 8083: The Specialized Rooms (User, Order, Batch)
+*   **The Rule:** `0.0.0.0/0` to `TCP Port 8081, 8082, 8083`.
+*   **The Analogy:** 
+    *   **8081 (User):** The Guest Registration Office.
+    *   **8082 (Order):** The Room Service Desk.
+    *   **8083 (Batch):** The Kitchen / Back-of-House Processing.
+*   **Why it matters:** These are other microservices. If you don't open them, the main Reception (8080) might still work, but when a guest tries to order room service (8082), the door is locked and it fails.
+*   **The "Optional" Part:** Your text says these are optional. That's because the "smoke test" (a quick check to see if the basic engine runs) mainly cares if the Main Reception (8080) is open. If you skip these, the test will say, *"14 things passed, 3 things skipped because the doors were locked."* That is a successful test, but the app is incomplete.
+
+#### 3. The Warning: `0.0.0.0/0` vs. Your IP (`/32`)
+*   **The Rule:** Change `0.0.0.0/0` to `Your IP /32` for ports 22, 8081, 8082, 8083.
+*   **The Analogy:** `0.0.0.0/0` is the entire world. Do you want the Guest Registration Office (8081) open to literally anyone driving by the island? **No.** 
+    *   Port 22 (IT Worker) open to the world means hackers in Russia or China can try to guess your password. 
+    *   Ports 8081-8083 are internal microservices. The only person who should be able to access them directly is *you* (or your internal load balancer).
+*   **Your IP /32** means: "Bouncer, only let *me* (my specific home/office IP address) through these doors. Everyone else, stay out." 
+*   **Why 8080 stays public:** You leave 8080 as `0.0.0.0/0` because you want *customers* (the general public) to reach your main Gateway.
+
+---
+
+### 💡 The Detailed Summary
+
+1.  **Will the current setup work?** No. It's just a blank island with locked gates.
+2.  **What happens if you only open 8080?** The basic test will pass (14 passes, 3 skips). Your main webpage will load.
+3.  **What happens if you follow the text exactly?** You will have all the doors open. The full smoke test will pass.
+4.  **Are you safe?** If you use `0.0.0.0/0` for Port 22 and 8081-8083, you are building a very insecure demo. 
+
+**What you MUST do right now:**
+*   Stay on the screen in your screenshot (Ingress Rules).
+*   Click **Add Ingress Rules**.
+*   Add the rule for **Port 8080** with Source `0.0.0.0/0` (so the public can see your main app).
+*   Add the rules for **8081, 8082, 8083**, but for the Source, **put your own IP address with `/32`** (so only you can test them).
+*   Leave the Egress rules exactly as they are (they are already set to allow all outgoing traffic, which is what you want).
 
 | Stateless | Source Type | Source CIDR | IP Protocol | Source Port Range | Destination Port Range | Description |
 |---|---|---|---|---|---|---|
@@ -134,6 +265,40 @@ For a safer demo, replace `0.0.0.0/0` with your own IP `/32` for ports 22, 8081,
 Opening only 8080 is enough for the main smoke test. If you skip 8081-8083, the
 smoke test reports 14 passes and 3 `[SKIP]`, which is expected.
 
+Your current ingress rules in the screenshot look correct for getting started; all the required ports (`22`, `8080`, `8081`, `8082`, `8083`) are added with the proper protocol.
+
+### 🛡️ Is the Configuration Fine?
+Yes, the **Ingress Rules** are set up correctly for testing. However, to follow the security best practice you mentioned earlier, you might want to **restrict access** to some of these ports. The current `0.0.0.0/0` means the entire internet can try to connect.
+
+*   **Port 8080 (Gateway)**: It's generally acceptable to leave this open to `0.0.0.0/0` so anyone can access your main application.
+*   **Ports 22, 8081, 8082, 8083**: For better security, it is recommended to limit the source IP to your own computer's public IP address to prevent unwanted access.
+
+### 🔍 How to Find Your Public IP on Mac
+You are seeing many IP addresses because your Mac has a **local IP** (for your home network, usually starting with `192.168.` or `10.`) and a **public IP** (how the internet sees you). You only need the **public IP** for cloud security rules.
+
+The easiest and most accurate way to find it is by using the **Terminal** app on your Mac.
+
+1.  **Open Terminal**: You can find it in `Applications > Utilities > Terminal`.
+2.  **Type this command** and press Enter:
+    ```bash
+    curl ifconfig.me
+    ```
+3.  The terminal will then display a single number, like `203.0.113.45`. This is your public IP address.
+
+### ⚙️ How to Restrict the Rules to Your IP
+Once you have your IP address, you can go back to the OCI Console and update the rules:
+
+1.  On the Security List page, click the **three dots (...)** on the right side of the rule you want to edit (e.g., the one for port `22` or `8080`).
+2.  Select **Edit**.
+3.  In the **Source CIDR** field, replace `0.0.0.0/0` with your public IP address, followed by `/32`. For example, if your IP is `203.0.113.45`, you would enter:
+    ```
+    203.0.113.45/32
+    ```
+    The `/32` tells the system that this rule applies to exactly one IP address.
+4.  Click **Save Changes**.
+5.  Repeat this for any other ports you wish to secure (like `8081`, `8082`, `8083`).
+
+After making these changes, only your computer will be able to access the ports you've restricted, which is a much safer configuration.
 ---
 
 ## 4. Generate an SSH key pair
@@ -150,7 +315,46 @@ Copy the **public** key (`~/.ssh/oracle-microservices.pub`) into the instance
 creation form. Keep the private key; it becomes the `ORACLE_SSH_KEY` secret.
 
 If you use Windows, generate the key in WSL2 or with PuTTYgen.
+Here are the answers to your questions, along with a step-by-step guide and a story to make it stick.
 
+### 1. How to Copy the Complete Public Key Directly
+
+You don't need to use `cat` and manually highlight the text. On a Mac, you can pipe the file's contents directly into your clipboard using the `pbcopy` command. Run this in your terminal:
+
+```bash
+pbcopy < ~/.ssh/oracle-microservices.pub
+```
+
+This command copies the **entire, exact contents** of the public key file to your clipboard, ready to be pasted elsewhere.
+
+### 2. Where to Place the Public Key in Oracle Cloud
+
+The exact place is inside the **"Add SSH keys"** section of the **"Create Instance"** form. Here are the steps:
+
+1.  **Navigate to Instance Creation**: In the OCI Console, go to **Compute** → **Instances** and click the **"Create Instance"** button.
+2.  **Find the "Add SSH keys" Section**: Scroll down the form until you see this specific section.
+3.  **Choose the "Paste" Option**: In this section, you will see a few choices. Select the radio button or option that says **"Paste the public keys"** (or "Paste SSH keys").
+4.  **Paste and Create**: A text box will appear. Paste the key you copied (using `Cmd+V` or right-click → Paste) into this box. Then, proceed to click **"Create"** at the bottom of the form.
+
+> **Alternative**: You can also use the "Upload public key files (.pub)" option to browse and select the `oracle-microservices.pub` file directly from your computer.
+
+---
+
+### The Detailed Analogy Story: The Key and The Lock
+
+Imagine you are the owner of a brand-new, super-secure **clubhouse** (your cloud server).
+
+*   **The Private Key (`oracle-microservices`)** is the **only master key** that can open the clubhouse door. You must keep this key in your pocket at all times. **Never give this to anyone.**
+*   **The Public Key (`.pub` file)** is the **lock** that you will install on the clubhouse door.
+
+**Here is how the process works:**
+
+1.  **You made the lock (The `ssh-keygen` command)**: You created a matching pair—a lock and a master key. 
+2.  **Copying the lock (`pbcopy`)**: Instead of reading the lock's description out loud (`cat`), you put the actual, physical lock into a box (your clipboard) to hand it over.
+3.  **Installing the lock on the door (The OCI Console)**: You go to the clubhouse builder's website (the OCI Console). When you are filling out the form for your new clubhouse, there is a special slot that says **"Paste the public keys"**. This is where you hand over the **lock** (the public key you copied). 
+4.  **The magic**: The builder installs this lock on the front door of your new clubhouse. From then on, the **only** way to open that door is with the **master key** (the private key) that is still in your pocket. 
+
+**Summary:** You give OCI the **lock** (public key) so they can build it into the server's door. You keep the **master key** (private key) to get in.
 ---
 
 ## 5. Create the Always Free Ampere A1 instance
