@@ -266,6 +266,335 @@ Opening only 8080 is enough for the main smoke test. If you skip 8081-8083, the
 smoke test reports 14 passes and 3 `[SKIP]`, which is expected.
 
 Your current ingress rules in the screenshot look correct for getting started; all the required ports (`22`, `8080`, `8081`, `8082`, `8083`) are added with the proper protocol.
+# 🧸 The Baby-Simple Story of `203.0.113.45/32`
+
+## 🎬 The Big Picture First
+
+> **One-line answer:** `203.0.113.45/32` = **"exactly one IP address — nothing more, nothing less."**
+>
+> 🏠 **The analogy:** Imagine a **security guard** at the door of a building holding a **list of allowed visitors**.
+> - `0.0.0.0/0` → *"**EVERYONE** on the planet is allowed in."* (😱 the classic "I left my door open" security disaster)
+> - `203.0.113.0/24` → *"Anyone from **this one street** (256 houses) is allowed."*
+> - **`203.0.113.45/32`** → *"**Only the person living at house #45** is allowed. **Nobody else. Not even neighbors. Not even their family.**"*
+>
+> The `/32` is the **strictest possible** allow-list. It is the bouncer's way of saying **"precisely one address."** That's why it shows up everywhere in security groups and firewall rules: **"allow SSH from this single IP only."**
+
+## 🎁 But there's a *twist* — and it's the most important thing in this answer
+
+> **`203.0.113.0/24` is a *fake* IP block.** It is one of the **three** blocks reserved by **RFC 5737** specifically for **documentation, examples, and tutorials** — guaranteed **never to be routed on the real internet**. So if you see `203.0.113.45/32` in a real production config, it means **someone copy-pasted from a tutorial and forgot to change it** — and the rule is **doing nothing useful** (it will never match a real client → **lockout**, not a security hole). 🎯
+
+That's the "aha" of this line. Now let's do the formal breakdown.
+
+---
+
+# 📜 PART 1 — What is this string, formally?
+
+```
+203.0.113.45/32
+└─────┬─────┘└┬┘
+      │       │
+      │       └── prefix length: 32 bits of network address
+      │           (equivalently: subnet mask 255.255.255.255)
+      │
+      └── IPv4 address: 203.0.113.45
+```
+
+## The three components
+
+| Part | Value | Meaning |
+|---|---|---|
+| **IPv4 address** | `203.0.113.45` | A **32-bit** number, written as 4 octets (0–255 each) |
+| **`/`** | separator | **CIDR notation** — "slash" introduces the prefix length |
+| **`/32`** | prefix length | How many **leading bits** are the "network"; the rest are "host" bits |
+
+- **CIDR** = **Classless Inter-Domain Routing** — the modern (1993+) way of writing subnets. Replaced the old "Class A/B/C" system. Notation: `IP/prefix-length`.
+- **IPv4** = Internet Protocol version **4** — 32 bits, ~4.3 billion addresses.
+- **The `/32`** means **32 out of 32 bits are network bits**, leaving **0 host bits** → **exactly one host**.
+
+---
+
+# 🧮 PART 2 — The CIDR math (with real binary)
+
+Let's actually compute what `/32` means, bit by bit.
+
+## Step 1 — Write the IP in binary
+
+```
+203.0.113.45
+  │   │  │   └── 45  = 0010 1101
+  │   │  └────── 113 = 0111 0001
+  │   └───────── 0   = 0000 0000
+  └───────────── 203 = 1100 1011
+
+Binary:  11001011 . 00000000 . 01110001 . 00101101
+```
+
+## Step 2 — Write the `/32` mask in binary
+
+- `/n` = the first `n` bits of the mask are **1** (network bits); the remaining bits are **0** (host bits).
+- `/32` = **all 32 bits are 1**:
+
+```
+/32 mask:  11111111 . 11111111 . 11111111 . 11111111
+Dotted:    255        . 255        . 255        . 255
+```
+
+## Step 3 — Network address = IP **AND** mask
+
+```
+  11001011 . 00000000 . 01110001 . 00101101   ← the IP
+& 11111111 . 11111111 . 11111111 . 11111111   ← the mask
+─────────────────────────────────────────────
+  11001011 . 00000000 . 01110001 . 00101101   ← network address
+  = 203 . 0 . 113 . 45
+```
+
+## Step 4 — What are the ranges?
+
+| Concept | Value |
+|---|---|
+| **Network address** | `203.0.113.45` |
+| **Broadcast address** | `203.0.113.45` (same — there's no "broadcast" for a single host) |
+| **Usable host range** | `203.0.113.45` → `203.0.113.45` (**1 address**) |
+| **Total addresses** | **2⁰ = 1** |
+| **Subnet mask** | `255.255.255.255` |
+| **Wildcard mask** | `0.0.0.0` |
+
+> ⚠️ **Why "2ⁿ − 2 = −2" looks broken here:** The traditional "subtract 2 (network + broadcast)" formula assumes a **real subnet** with ≥2 hosts. `/31` (2 hosts, RFC 3021) and `/32` (**1 host**, "host route") are **special cases** with their own rules. **`/32` = exactly one host, period.**
+
+---
+
+# 🎯 PART 3 — Why *this specific IP*? (The RFC 5737 reveal)
+
+## The three reserved "documentation" blocks
+
+| Block | Name | RFC |
+|---|---|---|
+| `192.0.2.0/24` | **TEST-NET-1** | RFC 5737 (2008) — note: *the same 192.0.2.0/24 was also in RFC 3330/5737 history; commonly used in examples* |
+| `198.51.100.0/24` | **TEST-NET-2** | RFC 5737 |
+| **`203.0.113.0/24`** | **TEST-NET-3** | **RFC 5737** ← **this is ours** |
+| `2001:db8::/32` | **IPv6 documentation prefix** | RFC 3849 |
+
+> 🔑 **What "reserved" means:** **IANA** (the Internet Assigned Numbers Authority) has **guaranteed** these blocks are **never** allocated to any real organization and **never** routed by any real ISP. If you `ping 203.0.113.45` on the real internet, **nothing will answer — ever.** That is *by design.* That's what makes them perfect for:
+> - **Tutorials** (like the one your compose files came from)
+> - **Exam questions** (CCNA, AWS certifications)
+> - **Documentation examples** (this IP, this config, this rule)
+> - **Test fixtures** in code
+
+## 🎯 So what does it mean if you see `203.0.113.45/32` **in production**?
+
+| Context | What it likely means |
+|---|---|
+| **AWS Security Group** | The engineer meant to allow their **laptop's IP** or **GitHub Actions' IPs**, but **forgot to replace the placeholder** → the rule matches **nothing** → **nobody can SSH in** |
+| **Oracle Cloud Security List** | Same — copy-paste from a tutorial |
+| **`ORACLE_VM_IP` secret** | Someone set the secret to the **example value** — SSH will try to connect to a black hole |
+| **`pg_hba.conf`** | Only the fake IP can connect → **no real clients connect** |
+| **Learning material** | ✅ **Correct usage** — this is what the block is *for* |
+
+> ⭐ **The lesson:** *The most dangerous copy-paste is the one that **looks plausible**.* `203.0.113.45` looks real, but it's a **documentation placeholder**. Before you ship any `203.0.113.x`, `198.51.100.x`, or `192.0.2.x` config to production, **replace it with a real value** (or a `vars`/`secrets` reference).
+
+---
+
+# 🏗️ PART 4 — Where this exact string appears in *your* stack
+
+You've shared deploy files for **Oracle Cloud** and **AWS**. Here's exactly where a `/32` would live in each.
+
+## 🅰️ AWS — Security Group inbound rule (SSH allowlist)
+
+```bash
+# CLI: allow SSH from exactly one IP
+aws ec2 authorize-security-group-ingress \
+  --group-id sg-0123456789abcdef0 \
+  --protocol tcp \
+  --port 22 \
+  --cidr 203.0.113.45/32
+```
+
+**In the AWS Console**, this appears as:
+
+| Type | Protocol | Port | **Source** |
+|---|---|---|---|
+| SSH | TCP | 22 | **`203.0.113.45/32`** |
+
+- ⚠️ **If that's the *only* SSH rule**, and the real admin's IP is **not** `203.0.113.45`, they're **locked out** of the box. 🔒
+- ✅ **Correct use:** replace with the **actual** admin IP or your **office/VPN IP** — not `0.0.0.0/0` (which would let the **entire internet** attempt SSH, opening you to brute-force and CVE-2024-style attacks).
+
+## 🅱️ Oracle Cloud — Security List / NSG ingress rule
+
+**Oracle's VCN Security List** uses the **same CIDR notation** in the **Source** field:
+
+| Stateless | Source | IP Protocol | Source Port Range | Destination Port Range |
+|---|---|---|---|---|
+| No | **`203.0.113.45/32`** | TCP | All | `22` |
+
+> This is *exactly* the format your `deploy.yml` for Oracle assumes when the SSH action tries to connect to `secrets.ORACLE_VM_IP`. **The VM must have an inbound rule allowing the SSH source.**
+
+## 🅲 GitHub Actions — where the IP would live in *your* files
+
+In your **Oracle deploy**:
+
+```yaml
+host: ${{ secrets.ORACLE_VM_IP }}   # ← single IP, NOT CIDR
+```
+
+> ⚠️ **`ORACLE_VM_IP` would be `203.0.113.45` — *without* `/32`.** SSH targets take a host/IP, not a CIDR. **The `/32` belongs in the *firewall*, not the SSH client.**
+
+In your **AWS deploy**, **there is no `/32` anywhere** — because you use **SSM**, not SSH. ⭐ **This is one of the security wins of the AWS design:** *no inbound rule needed at all*, so no `/32` to get wrong.
+
+## 🅳 Linux firewall (if you self-manage)
+
+```bash
+# iptables: allow SSH from exactly this IP
+iptables -A INPUT -p tcp --dport 22 -s 203.0.113.45/32 -j ACCEPT
+
+# ufw
+ufw allow from 203.0.113.45/32 to any port 22 proto tcp
+
+# nftables
+nft add rule inet filter input ip saddr 203.0.113.45/32 tcp dport 22 accept
+
+# /etc/hosts.allow (legacy)
+sshd: 203.0.113.45/32
+```
+
+## 🅴 PostgreSQL — restrict DB access to one IP
+
+```conf
+# pg_hba.conf
+host    all    all    203.0.113.45/32    scram-sha-256
+```
+
+> In your compose files, postgres is **not** exposed publicly (`ports:` absent on the `postgres` service) — so this rule **isn't needed**. ✅ The DB is only reachable on the internal `platform` network. **Correct posture.**
+
+---
+
+# 🆚 PART 5 — Common CIDR masks, compared (this is the table to memorize)
+
+| CIDR | Mask | Total IPs | Usable hosts* | Typical use |
+|---|---|---|---|---|
+| **`/0`** | `0.0.0.0` | 4,294,967,296 | **The whole internet** | ⚠️ **`0.0.0.0/0` = "anyone"** — the classic SSH-to-the-world mistake |
+| **`/8`** | `255.0.0.0` | 16,777,216 | 16,777,214 | A **Class A**; e.g. `10.0.0.0/8` (private) |
+| **`/16`** | `255.255.0.0` | 65,536 | 65,534 | A **Class B**; e.g. `192.168.0.0/16` (private) |
+| **`/24`** | `255.255.255.0` | **256** | **254** | **A typical LAN** — the **most common** mask |
+| **`/25`** | `255.255.255.128` | 128 | 126 | Half a `/24` |
+| **`/28`** | `255.255.255.240` | 16 | 14 | Small subnet (AWS reserves 5 → 11 usable) |
+| **`/29`** | `255.255.255.248` | 8 | 6 | Tiny subnet |
+| **`/30`** | `255.255.255.252` | 4 | **2** | Point-to-point link |
+| **`/31`** | `255.255.255.254` | 2 | **2** (RFC 3021 special) | Point-to-point (no broadcast) |
+| **`/32`** | `255.255.255.255` | **1** | **1** | **⭐ A single host** — *this file's subject* |
+
+\* "Usable hosts" for real subnets subtract network + broadcast; `/31` and `/32` are **special** (no separate network/broadcast address).
+
+## 🧠 The intuition
+
+> **Each `/n+1` halves the address count.** `/24` = 256; `/25` = 128; `/26` = 64; ... `/32` = **1**.
+> Every added bit **pins one more IP** to a fixed value. `/32` pins **all four octets** → exactly one address.
+
+## 🆘 The three CIDRs to know by heart
+
+| You see... | It means... |
+|---|---|
+| **`0.0.0.0/0`** | **"ALL IPv4 addresses — the entire internet"** ⚠️ NEVER on SSH/RDP/DB ports |
+| **`x.x.x.x/32`** | **"Exactly this one IP"** ✅ The **safe**, **least-privilege** choice for admin access |
+| **`x.x.x.x/24`** | **"The whole /24 block — 256 addresses"** ⚠️ Usually too broad for SSH — means anyone in that network segment can connect |
+
+---
+
+# 🚨 PART 6 — Security implications (why `/32` is your friend)
+
+## 🎯 Principle: **Least Privilege** for network access
+
+> Give the **minimum** access needed, for the **minimum** time, to the **minimum** set of people.
+
+| Rule | Effect | Verdict |
+|---|---|---|
+| **`0.0.0.0/0`** on port 22 | Anybody on Earth can attempt SSH | 💀 **Never** |
+| **`203.0.113.0/24`** on port 22 | Anybody in that /24 can attempt SSH | ⚠️ Usually too broad |
+| **`203.0.113.45/32`** on port 22 | **Only that one IP** can attempt SSH | ✅ **Correct (if it's your real IP)** |
+| **No SSH rule + SSM instead** | **Nobody** can SSH; access via AWS SSM | 🏆 **Best** — this is your AWS pipeline |
+
+## 🎯 Why `/32` is the *right* answer in production
+
+1. **Minimal blast radius** — one compromised IP ≠ all admin traffic.
+2. **Audit clarity** — the rule **names exactly who** is allowed.
+3. **Dynamic rotation is easy** — the admin's IP changes; **swap one `/32`**, not a `/24`.
+4. **Compliance** — SOC 2 / CIS Benchmarks **explicitly require** "no `0.0.0.0/0` on admin ports."
+
+## ⚠️ Common `/32` mistakes
+
+| Mistake | Symptom | Fix |
+|---|---|---|
+| Used `203.0.113.x` (RFC 5737 test IP) | **Locked out** — the real admin IP doesn't match | Replace with the **actual** IP |
+| Forgot `/32` and used `203.0.113.45` in a SG rule | SG **rejects** — AWS requires CIDR notation | Always include `/32` |
+| Hardcoded `/32` in the workflow instead of `vars` | Can't change admin IP without editing CI | Use `vars.ADMIN_IP` → set in GitHub UI |
+| Opened `0.0.0.0/0` "temporarily" | **Found by scanners within minutes** (Shodan, Censys, GreyNoise) | Never do it; use SSM/bastion/VPN |
+| Used `203.0.113.45/32` in **SSH client** | SSH **rejects** the `/32` | SSH takes a **bare IP**; `/32` is for **firewalls/SGs** |
+
+## 🎯 The right pattern in **your** workflows
+
+**Oracle (`deploy.yml`):**
+```yaml
+host: ${{ secrets.ORACLE_VM_IP }}   # ← 203.0.113.45 (no /32)
+# And on the Oracle Security List:
+#   Source: <your-admin-IP>/32  →  port 22
+```
+**Better:** use a **GitHub Actions IP range** (they publish `actions.github.com/meta` — includes `api`/`web` CIDRs — but not a single `/32`), **or** a **self-hosted runner** with a fixed IP, **or** (best) — **stop using SSH** and use a **bastion / SSM / Tailscale**.
+
+**AWS (`deploy-aws.yml`):** ✅ Already **doesn't use SSH at all.** No `/32` for SSH to leak, no port 22 open, no static IP to hardcode. **The SSM path eliminates this whole class of mistakes.** ⭐
+
+---
+
+# 📜 PART 7 — Glossary (all terms in this line)
+
+| Term | Meaning |
+|---|---|
+| **IPv4** ⭐ | Internet Protocol v4 — 32-bit addressing (~4.3B addresses). |
+| **IPv6** | 128-bit addressing (successor, not used here). |
+| **Octet** ⭐ | One of the 4 numbers in an IPv4 address (0–255 = 8 bits). |
+| **CIDR** ⭐ | **Classless Inter-Domain Routing** — `IP/prefix-length` notation. |
+| **Prefix length** ⭐ | The `/n` — number of leading **network** bits. |
+| **`/32`** ⭐ | 32 network bits, 0 host bits → **exactly one host**. |
+| **Subnet mask** ⭐ | Binary mask (`/32` = `255.255.255.255`) — ANDed with IP to get network address. |
+| **Wildcard mask** ⭐ | Inverse of subnet mask (`/32` → `0.0.0.0`). |
+| **Network address** ⭐ | IP AND mask. For `/32`, it equals the IP. |
+| **Broadcast address** ⭐ | All-ones host bits. `/32` has no broadcast (single host). |
+| **Host bits** ⭐ | Bits **not** part of the network = `32 − prefix`. `/32` → 0 host bits. |
+| **Host route** ⭐ | A route/rule for **exactly one IP** — that's `/32`. |
+| **Usable hosts** ⭐ | `2^(32−prefix) − 2` for real subnets; **special cases**: `/31`=2, `/32`=1. |
+| **RFC 5737** ⭐ | The RFC reserving `192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24` for **documentation**. |
+| **RFC 3849** ⭐ | The IPv6 equivalent — `2001:db8::/32`. |
+| **TEST-NET-1 / -2 / -3** ⭐ | The three documentation blocks (`192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24`). |
+| **IANA** ⭐ | **Internet Assigned Numbers Authority** — global IP/registry custodian. |
+| **`0.0.0.0/0`** ⭐ | "All IPv4" — the internet-wide wildcard. ⚠️ Never on admin ports. |
+| **Security Group (SG)** ⭐ | AWS's stateful virtual firewall for EC2/ALB/etc. |
+| **Security List / NSG** ⭐ | Oracle Cloud's firewall construct (same CIDR syntax). |
+| **Ingress / Egress** ⭐ | Inbound / outbound traffic rules. |
+| **Least privilege** ⭐ | Minimum access needed, for minimum time. |
+| **`pg_hba.conf`** ⭐ | PostgreSQL host-based auth file (accepts CIDR). |
+| **`iptables` / `nftables` / `ufw`** ⭐ | Linux firewalls (all accept `IP/32`). |
+| **Shodan / Censys / GreyNoise** ⭐ | Internet-wide scanners that find open `0.0.0.0/0` ports **within minutes**. |
+| **Bastion / jump host** ⭐ | A single hardened entry point (often paired with `/32` allowlists). |
+| **SSM / OIDC** ⭐ | Your AWS design's alternatives to SSH — **no `/32` needed**. |
+| **RFC 1918** | The private ranges: `10/8`, `172.16/12`, `192.168/16`. |
+| **RFC 3021** | Allows `/31` as a 2-host point-to-point link. |
+
+---
+
+# 🎬 PART 8 — The whole line in one breath
+
+> 👶 **Baby version:** *"`203.0.113.45/32` means **'exactly the person at house #45 on **Documentation Street** — and *only* them.'** The `/32` is the strictest bouncer at the door: **one house, no neighbors, no exceptions.** But **Documentation Street doesn't exist** — it's a **fake street** reserved by RFC 5737 for **teaching examples**. So if you see this rule in **real life**, it means **someone left the tutorial's placeholder in** — the bouncer is guarding a house **nobody lives in**, which means **nobody can get in.** 🔒"*
+
+> 🧑‍💻 **Tech version:** *"`203.0.113.45/32` is a CIDR notation for an IPv4 **host route** — a subnet with **32 network bits and 0 host bits**, i.e., **exactly one address** (`203.0.113.45`, mask `255.255.255.255`). It is **valid syntax** and is the **canonical way to allow exactly one IP** in AWS Security Groups, Oracle Security Lists, iptables/nftables/ufw, and `pg_hba.conf`. **However**, `203.0.113.0/24` is **TEST-NET-3** (RFC 5737), a block **reserved for documentation** and guaranteed **never routed** — so a real config containing this value is a **copy-paste bug** (the rule matches no real client → lockout). Use `0.0.0.0/0` **never** on admin ports; use **`<real-admin-IP>/32`**, or better, **avoid inbound SSH entirely** with **AWS SSM + OIDC** (as your `deploy-aws.yml` already does)."*
+
+---
+
+# 🧠 The 5 things to remember
+
+1. **`/32` = exactly one IP.** The strictest, safest allow-list. The **default choice** for admin/SSH rules.
+2. **`0.0.0.0/0` = the entire internet.** ⚠️ Never on SSH/RDP/database ports. The single most common cloud security mistake.
+3. **`203.0.113.x` is a *fake* IP block** (RFC 5737 / TEST-NET-3) — **documentation only**. Seeing it in a real config = **placeholder left in** = the rule does nothing useful. 🔒
+4. **`/32` belongs in firewalls, not SSH clients.** `ORACLE_VM_IP` = `203.0.113.45` (no `/32`); the **Security List** rule = `203.0.113.45/32`.
+5. **The best `/32` is the one you don't need.** Your **AWS pipeline uses SSM + OIDC** → **no inbound SSH**, **no `/32` to get wrong**, **no `0.0.0.0/0` temptation**. 🏆 That's the modern, safest pattern.
 
 ### 🛡️ Is the Configuration Fine?
 Yes, the **Ingress Rules** are set up correctly for testing. However, to follow the security best practice you mentioned earlier, you might want to **restrict access** to some of these ports. The current `0.0.0.0/0` means the entire internet can try to connect.
