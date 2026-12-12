@@ -76,10 +76,10 @@ jobs:
           envs: GHCR_USERNAME,GHCR_TOKEN,IMAGE_NAMESPACE
           script: |
             set -e
-            cd ~/spring-microservices-lab
+            cd ~/spring-microservices-lab-backend
             git fetch origin main
             git reset --hard origin/main
-            test -f .env.oracle || { echo "ERROR: ~/spring-microservices-lab/.env.oracle is missing"; exit 1; }
+            test -f .env.oracle || { echo "ERROR: ~/spring-microservices-lab-backend/.env.oracle is missing"; exit 1; }
             export GHCR_IMAGE_PREFIX=$(echo "$IMAGE_NAMESPACE" | tr '[:upper:]' '[:lower:]')
             echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USERNAME" --password-stdin
             docker compose --env-file .env.oracle -f docker-compose.oracle.yml pull

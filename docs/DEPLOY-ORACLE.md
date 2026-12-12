@@ -823,6 +823,579 @@ chmod 600 ~/spring-microservices-lab/.env.oracle
 
 The exact path matters: the workflow runs `cd ~/spring-microservices-lab`.
 
+
+================
+## Console Logs 
+debajitraha@Debajits-MacBook-Pro ~ % ssh-keygen -t ed25519 -C "oracle-microservices" -f ~/.ssh/oracle-microservices
+debajitraha@Debajits-MacBook-Pro ~ % chmod 600 ~/.ssh/oracle-microservice 
+debajitraha@Debajits-MacBook-Pro ~ % pbcopy < ~/.ssh/oracle-microservices.pub
+
+debajitraha@Debajits-MacBook-Pro ~ % pbcopy < ~/.ssh/oracle-microservices.pub
+
+debajitraha@Debajits-MacBook-Pro ~ % export ORACLE_VM_IP=130.210.99.52
+debajitraha@Debajits-MacBook-Pro ~ % ssh -i ~/.ssh/oracle-microservices ubuntu@"ORACLE_VM_IP"
+ssh: Could not resolve hostname oracle_vm_ip: nodename nor servname provided, or not known
+debajitraha@Debajits-MacBook-Pro ~ % chmod 400 oracle-microservices                                            
+chmod: oracle-microservices: No such file or directory
+debajitraha@Debajits-MacBook-Pro ~ % chmod 400 ~/.ssh/oracle-microservices
+debajitraha@Debajits-MacBook-Pro ~ % ssh -i ~/.ssh/oracle-microservices ubuntu@"ORACLE_VM_IP"
+ssh: Could not resolve hostname oracle_vm_ip: nodename nor servname provided, or not known
+debajitraha@Debajits-MacBook-Pro ~ % ls ~/.ssh/*                                      
+/Users/debajitraha/.ssh/id_ed25519			/Users/debajitraha/.ssh/known_hosts
+/Users/debajitraha/.ssh/id_ed25519.pub			/Users/debajitraha/.ssh/known_hosts.old
+/Users/debajitraha/.ssh/id_rsa				/Users/debajitraha/.ssh/oracle-microservices
+/Users/debajitraha/.ssh/id_rsa.pub			/Users/debajitraha/.ssh/oracle-microservices.pub
+
+/Users/debajitraha/.ssh/agent:
+s.orCuzaixs7.agent.xntbHpjP2t
+debajitraha@Debajits-MacBook-Pro ~ % ssh -i ~/.ssh/oracle-microservices ubuntu@130.210.99.52                           
+The authenticity of host '130.210.99.52 (130.210.99.52)' can't be established.
+ED25519 key fingerprint is: SHA256:Mk8e957OClFN2gpfYw6f5mw0VqDo5jSZ1b0x9A1rXnA
+This key is not known by any other names.
+Are you sure you want to continue connecting (yes/no/[fingerprint])? yes
+Warning: Permanently added '130.210.99.52' (ED25519) to the list of known hosts.
+Welcome to Ubuntu 22.04.5 LTS (GNU/Linux 6.8.0-1062-oracle x86_64)
+
+ * Documentation:  https://help.ubuntu.com
+ * Management:     https://landscape.canonical.com
+ * Support:        https://ubuntu.com/pro
+
+ System information as of Fri Dec 11 08:12:47 UTC 2026
+
+  System load:  0.0               Processes:             127
+  Usage of /:   6.2% of 48.27GB   Users logged in:       0
+  Memory usage: 2%                IPv4 address for ens3: 10.0.0.220
+  Swap usage:   0%
+
+Expanded Security Maintenance for Applications is not enabled.
+
+86 updates can be applied immediately.
+83 of these updates are standard security updates.
+To see these additional updates run: apt list --upgradable
+
+Enable ESM Apps to receive additional future security updates.
+See https://ubuntu.com/esm or run: sudo pro status
+
+
+
+The programs included with the Ubuntu system are free software;
+the exact distribution terms for each program are described in the
+individual files in /usr/share/doc/*/copyright.
+
+Ubuntu comes with ABSOLUTELY NO WARRANTY, to the extent permitted by
+applicable law.
+
+To run a command as administrator (user "root"), use "sudo <command>".
+See "man sudo_root" for details.
+
+ubuntu@microservices-vnic:~$ hostname -I
+10.0.0.220 
+ubuntu@microservices-vnic:~$ sudo ufw status || true
+Status: inactive
+ubuntu@microservices-vnic:~$ sudo ss -tlnp | grep ssh
+LISTEN 0      128          0.0.0.0:22        0.0.0.0:*    users:(("sshd",pid=1122,fd=3))                          
+LISTEN 0      128             [::]:22           [::]:*    users:(("sshd",pid=1122,fd=4))                          
+ubuntu@microservices-vnic:~$ sudo ufw allow 22/tcp
+Rules updated
+Rules updated (v6)
+ubuntu@microservices-vnic:~$ sudo ufw enable
+Command may disrupt existing ssh connections. Proceed with operation (y|n)? y
+Firewall is active and enabled on system startup
+ubuntu@microservices-vnic:~$ sudo ufw status verbose
+Status: active
+Logging: on (low)
+Default: deny (incoming), allow (outgoing), disabled (routed)
+New profiles: skip
+
+To                         Action      From
+--                         ------      ----
+22/tcp                     ALLOW IN    Anywhere                  
+22/tcp (v6)                ALLOW IN    Anywhere (v6)             
+
+ubuntu@microservices-vnic:~$ sudo ufw status || true
+Status: active
+
+To                         Action      From
+--                         ------      ----
+22/tcp                     ALLOW       Anywhere                  
+22/tcp (v6)                ALLOW       Anywhere (v6)             
+
+ubuntu@microservices-vnic:~$ sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 8080 -j ACCEPT
+ubuntu@microservices-vnic:~$ sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 8081 -j ACCEPT
+ubuntu@microservices-vnic:~$ sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 8082 -j ACCEPT
+ubuntu@microservices-vnic:~$ sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 8083 -j ACCEPT
+ubuntu@microservices-vnic:~$ 
+ubuntu@microservices-vnic:~$ 
+ubuntu@microservices-vnic:~$ sudo DEBIAN_FRONTEND=noninteractive apt-get install -y iptables-persistent
+Reading package lists... Done
+Building dependency tree... Done
+Reading state information... Done
+iptables-persistent is already the newest version (1.0.16).
+0 upgraded, 0 newly installed, 0 to remove and 81 not upgraded.
+ubuntu@microservices-vnic:~$ 
+ubuntu@microservices-vnic:~$ 
+ubuntu@microservices-vnic:~$ 
+ubuntu@microservices-vnic:~$ 
+ubuntu@microservices-vnic:~$ sudo iptables -L INPUT -n --line-numbers | head -20
+Chain INPUT (policy DROP)
+num  target     prot opt source               destination         
+1    ACCEPT     all  --  0.0.0.0/0            0.0.0.0/0            state RELATED,ESTABLISHED
+2    ACCEPT     icmp --  0.0.0.0/0            0.0.0.0/0           
+3    ACCEPT     all  --  0.0.0.0/0            0.0.0.0/0           
+4    ACCEPT     tcp  --  0.0.0.0/0            0.0.0.0/0            state NEW tcp dpt:22
+5    REJECT     all  --  0.0.0.0/0            0.0.0.0/0            reject-with icmp-host-prohibited
+6    ACCEPT     tcp  --  0.0.0.0/0            0.0.0.0/0            state NEW tcp dpt:8083
+7    ACCEPT     tcp  --  0.0.0.0/0            0.0.0.0/0            state NEW tcp dpt:8082
+8    ACCEPT     tcp  --  0.0.0.0/0            0.0.0.0/0            state NEW tcp dpt:8081
+9    ACCEPT     tcp  --  0.0.0.0/0            0.0.0.0/0            state NEW tcp dpt:8080
+10   ufw-before-logging-input  all  --  0.0.0.0/0            0.0.0.0/0           
+11   ufw-before-input  all  --  0.0.0.0/0            0.0.0.0/0           
+12   ufw-after-input  all  --  0.0.0.0/0            0.0.0.0/0           
+13   ufw-after-logging-input  all  --  0.0.0.0/0            0.0.0.0/0           
+14   ufw-reject-input  all  --  0.0.0.0/0            0.0.0.0/0           
+15   ufw-track-input  all  --  0.0.0.0/0            0.0.0.0/0           
+ubuntu@microservices-vnic:~$ Read from remote host 130.210.99.52: Connection reset by peer
+Connection to 130.210.99.52 closed.
+client_loop: send disconnect: Broken pipe
+debajitraha@Debajits-MacBook-Pro ~ % sudo iptables-save | sudo tee ~/iptables-backup-$(date +%F-%H%M%S).rules >/dev/null
+Password:
+sudo: a password is required
+Password:
+sudo: a password is required
+debajitraha@Debajits-MacBook-Pro ~ % 
+debajitraha@Debajits-MacBook-Pro ~ % ssh -i ~/.ssh/oracle-microservices ubuntu@130.210.99.52                            
+Welcome to Ubuntu 22.04.5 LTS (GNU/Linux 6.8.0-1062-oracle x86_64)
+
+ * Documentation:  https://help.ubuntu.com
+ * Management:     https://landscape.canonical.com
+ * Support:        https://ubuntu.com/pro
+
+ System information as of Fri Dec 11 08:29:50 UTC 2026
+
+  System load:  0.0               Processes:             132
+  Usage of /:   6.2% of 48.27GB   Users logged in:       1
+  Memory usage: 2%                IPv4 address for ens3: 10.0.0.220
+  Swap usage:   0%
+
+
+Expanded Security Maintenance for Applications is not enabled.
+
+86 updates can be applied immediately.
+83 of these updates are standard security updates.
+To see these additional updates run: apt list --upgradable
+
+Enable ESM Apps to receive additional future security updates.
+See https://ubuntu.com/esm or run: sudo pro status
+
+New release '24.04.5 LTS' available.
+Run 'do-release-upgrade' to upgrade to it.
+
+
+Last login: Fri Dec 11 08:12:48 2026 from 49.37.11.70
+ubuntu@microservices-vnic:~$ sudo iptables-save | sudo tee ~/iptables-backup-$(date +%F-%H%M%S).rules >/dev/null
+ubuntu@microservices-vnic:~$ sudo iptables -I INPUT 5 -p tcp --dport 8083 -m conntrack --ctstate NEW -j ACCEPT
+ubuntu@microservices-vnic:~$ sudo iptables -I INPUT 5 -p tcp --dport 8082 -m conntrack --ctstate NEW -j ACCEPT
+ubuntu@microservices-vnic:~$ sudo iptables -I INPUT 5 -p tcp --dport 8081 -m conntrack --ctstate NEW -j ACCEPT
+ubuntu@microservices-vnic:~$ sudo iptables -I INPUT 5 -p tcp --dport 8080 -m conntrack --ctstate NEW -j ACCEPT
+ubuntu@microservices-vnic:~$ sudo iptables -L INPUT -n -v --line-numbers
+Chain INPUT (policy DROP 0 packets, 0 bytes)
+num   pkts bytes target     prot opt in     out     source               destination         
+1    12324   74M ACCEPT     all  --  *      *       0.0.0.0/0            0.0.0.0/0            state RELATED,ESTABLISHED
+2        0     0 ACCEPT     icmp --  *      *       0.0.0.0/0            0.0.0.0/0           
+3      155 14813 ACCEPT     all  --  lo     *       0.0.0.0/0            0.0.0.0/0           
+4        6   340 ACCEPT     tcp  --  *      *       0.0.0.0/0            0.0.0.0/0            state NEW tcp dpt:22
+5        0     0 ACCEPT     tcp  --  *      *       0.0.0.0/0            0.0.0.0/0            tcp dpt:8080 ctstate NEW
+6        0     0 ACCEPT     tcp  --  *      *       0.0.0.0/0            0.0.0.0/0            tcp dpt:8081 ctstate NEW
+7        0     0 ACCEPT     tcp  --  *      *       0.0.0.0/0            0.0.0.0/0            tcp dpt:8082 ctstate NEW
+8        0     0 ACCEPT     tcp  --  *      *       0.0.0.0/0            0.0.0.0/0            tcp dpt:8083 ctstate NEW
+9        7   912 REJECT     all  --  *      *       0.0.0.0/0            0.0.0.0/0            reject-with icmp-host-prohibited
+10       0     0 ACCEPT     tcp  --  *      *       0.0.0.0/0            0.0.0.0/0            state NEW tcp dpt:8083
+11       0     0 ACCEPT     tcp  --  *      *       0.0.0.0/0            0.0.0.0/0            state NEW tcp dpt:8082
+12       0     0 ACCEPT     tcp  --  *      *       0.0.0.0/0            0.0.0.0/0            state NEW tcp dpt:8081
+13       0     0 ACCEPT     tcp  --  *      *       0.0.0.0/0            0.0.0.0/0            state NEW tcp dpt:8080
+14       0     0 ufw-before-logging-input  all  --  *      *       0.0.0.0/0            0.0.0.0/0           
+15       0     0 ufw-before-input  all  --  *      *       0.0.0.0/0            0.0.0.0/0           
+16       0     0 ufw-after-input  all  --  *      *       0.0.0.0/0            0.0.0.0/0           
+17       0     0 ufw-after-logging-input  all  --  *      *       0.0.0.0/0            0.0.0.0/0           
+18       0     0 ufw-reject-input  all  --  *      *       0.0.0.0/0            0.0.0.0/0           
+19       0     0 ufw-track-input  all  --  *      *       0.0.0.0/0            0.0.0.0/0           
+ubuntu@microservices-vnic:~$ sudo iptables -D INPUT -j ACCEPT
+iptables: Bad rule (does a matching rule exist in that chain?).
+ubuntu@microservices-vnic:~$ 
+ubuntu@microservices-vnic:~$ 
+ubuntu@microservices-vnic:~$ 
+ubuntu@microservices-vnic:~$ sudo iptables -L INPUT -n -v --line-numbers
+Chain INPUT (policy DROP 0 packets, 0 bytes)
+num   pkts bytes target     prot opt in     out     source               destination         
+1    12461   74M ACCEPT     all  --  *      *       0.0.0.0/0            0.0.0.0/0            state RELATED,ESTABLISHED
+2        0     0 ACCEPT     icmp --  *      *       0.0.0.0/0            0.0.0.0/0           
+3      157 15021 ACCEPT     all  --  lo     *       0.0.0.0/0            0.0.0.0/0           
+4        6   340 ACCEPT     tcp  --  *      *       0.0.0.0/0            0.0.0.0/0            state NEW tcp dpt:22
+5        0     0 ACCEPT     tcp  --  *      *       0.0.0.0/0            0.0.0.0/0            tcp dpt:8080 ctstate NEW
+6        0     0 ACCEPT     tcp  --  *      *       0.0.0.0/0            0.0.0.0/0            tcp dpt:8081 ctstate NEW
+7        0     0 ACCEPT     tcp  --  *      *       0.0.0.0/0            0.0.0.0/0            tcp dpt:8082 ctstate NEW
+8        0     0 ACCEPT     tcp  --  *      *       0.0.0.0/0            0.0.0.0/0            tcp dpt:8083 ctstate NEW
+9        7   912 REJECT     all  --  *      *       0.0.0.0/0            0.0.0.0/0            reject-with icmp-host-prohibited
+10       0     0 ACCEPT     tcp  --  *      *       0.0.0.0/0            0.0.0.0/0            state NEW tcp dpt:8083
+11       0     0 ACCEPT     tcp  --  *      *       0.0.0.0/0            0.0.0.0/0            state NEW tcp dpt:8082
+12       0     0 ACCEPT     tcp  --  *      *       0.0.0.0/0            0.0.0.0/0            state NEW tcp dpt:8081
+13       0     0 ACCEPT     tcp  --  *      *       0.0.0.0/0            0.0.0.0/0            state NEW tcp dpt:8080
+14       0     0 ufw-before-logging-input  all  --  *      *       0.0.0.0/0            0.0.0.0/0           
+15       0     0 ufw-before-input  all  --  *      *       0.0.0.0/0            0.0.0.0/0           
+16       0     0 ufw-after-input  all  --  *      *       0.0.0.0/0            0.0.0.0/0           
+17       0     0 ufw-after-logging-input  all  --  *      *       0.0.0.0/0            0.0.0.0/0           
+18       0     0 ufw-reject-input  all  --  *      *       0.0.0.0/0            0.0.0.0/0           
+19       0     0 ufw-track-input  all  --  *      *       0.0.0.0/0            0.0.0.0/0           
+ubuntu@microservices-vnic:~$ 
+ubuntu@microservices-vnic:~$ 
+ubuntu@microservices-vnic:~$ 
+ubuntu@microservices-vnic:~$ 
+ubuntu@microservices-vnic:~$ 
+ubuntu@microservices-vnic:~$ sudo ss -lntp | grep -E ':(8080|8081|8082|8083)\b'
+ubuntu@microservices-vnic:~$ 
+ubuntu@microservices-vnic:~$ 
+ubuntu@microservices-vnic:~$ for port in 8080 8081 8082 8083; do
+  nc -vz 127.0.0.1 "$port"
+done
+nc: connect to 127.0.0.1 port 8080 (tcp) failed: Connection refused
+nc: connect to 127.0.0.1 port 8081 (tcp) failed: Connection refused
+nc: connect to 127.0.0.1 port 8082 (tcp) failed: Connection refused
+nc: connect to 127.0.0.1 port 8083 (tcp) failed: Connection refused
+ubuntu@microservices-vnic:~$ 
+ubuntu@microservices-vnic:~$ 
+ubuntu@microservices-vnic:~$ 
+ubuntu@microservices-vnic:~$ 
+ubuntu@microservices-vnic:~$ 
+ubuntu@microservices-vnic:~$ 
+ubuntu@microservices-vnic:~$ 
+ubuntu@microservices-vnic:~$ sudo apt-get update
+Hit:1 http://ap-mumbai-1-ad-1.clouds.archive.ubuntu.com/ubuntu jammy InRelease
+Hit:2 http://security.ubuntu.com/ubuntu jammy-security InRelease
+Get:3 http://ap-mumbai-1-ad-1.clouds.archive.ubuntu.com/ubuntu jammy-updates InRelease [128 kB]
+Hit:4 http://ap-mumbai-1-ad-1.clouds.archive.ubuntu.com/ubuntu jammy-backports InRelease
+Get:5 http://ap-mumbai-1-ad-1.clouds.archive.ubuntu.com/ubuntu jammy-updates/main amd64 Packages [4087 kB]
+Get:6 http://ap-mumbai-1-ad-1.clouds.archive.ubuntu.com/ubuntu jammy-updates/universe amd64 Packages [1328 kB]
+Fetched 5543 kB in 5s (1080 kB/s)                         
+Reading package lists... Done
+ubuntu@microservices-vnic:~$ sudo apt-get install -y docker.io docker-compose-plugin git
+Reading package lists... Done
+Building dependency tree... Done
+Reading state information... Done
+E: Unable to locate package docker-compose-plugin
+ubuntu@microservices-vnic:~$ sudo systemctl enable --now docker
+Failed to enable unit: Unit file docker.service does not exist.
+ubuntu@microservices-vnic:~$ 
+ubuntu@microservices-vnic:~$ 
+ubuntu@microservices-vnic:~$ 
+ubuntu@microservices-vnic:~$ sudo apt-get install -y docker.io docker-compose git
+Reading package lists... Done
+Building dependency tree... Done
+Reading state information... Done
+The following additional packages will be installed:
+  bridge-utils containerd dns-root-data dnsmasq-base pigz python3-docker python3-dockerpty python3-docopt python3-dotenv
+  python3-texttable python3-websocket runc ubuntu-fan
+Suggested packages:
+  ifupdown aufs-tools cgroupfs-mount | cgroup-lite debootstrap docker-buildx docker-compose-v2 docker-doc rinse zfs-fuse | zfsutils
+  git-daemon-run | git-daemon-sysvinit git-doc git-email git-gui gitk gitweb git-cvs git-mediawiki git-svn
+The following NEW packages will be installed:
+  bridge-utils containerd dns-root-data dnsmasq-base docker-compose docker.io pigz python3-docker python3-dockerpty python3-docopt
+  python3-dotenv python3-texttable python3-websocket runc ubuntu-fan
+The following packages will be upgraded:
+  git
+1 upgraded, 15 newly installed, 0 to remove and 80 not upgraded.
+Need to get 77.5 MB of archives.
+After this operation, 280 MB of additional disk space will be used.
+Get:1 http://ap-mumbai-1-ad-1.clouds.archive.ubuntu.com/ubuntu jammy/universe amd64 pigz amd64 2.6-1 [63.6 kB]
+Get:2 http://ap-mumbai-1-ad-1.clouds.archive.ubuntu.com/ubuntu jammy/main amd64 bridge-utils amd64 1.7-1ubuntu3 [34.4 kB]
+Get:3 http://ap-mumbai-1-ad-1.clouds.archive.ubuntu.com/ubuntu jammy-updates/main amd64 runc amd64 1.3.4-0ubuntu1~22.04.1 [9569 kB]
+Get:4 http://ap-mumbai-1-ad-1.clouds.archive.ubuntu.com/ubuntu jammy-updates/main amd64 containerd amd64 2.2.1-0ubuntu1~22.04.2 [28.3 MB]
+Get:5 http://ap-mumbai-1-ad-1.clouds.archive.ubuntu.com/ubuntu jammy-updates/main amd64 dns-root-data all 2024071801~ubuntu0.22.04.1 [6132 B]
+Get:6 http://ap-mumbai-1-ad-1.clouds.archive.ubuntu.com/ubuntu jammy-updates/main amd64 dnsmasq-base amd64 2.91-0ubuntu0.22.04.2 [379 kB]
+Get:7 http://ap-mumbai-1-ad-1.clouds.archive.ubuntu.com/ubuntu jammy/universe amd64 python3-websocket all 1.2.3-1 [34.7 kB]              
+Get:8 http://ap-mumbai-1-ad-1.clouds.archive.ubuntu.com/ubuntu jammy/universe amd64 python3-docker all 5.0.3-1 [89.3 kB]                 
+Get:9 http://ap-mumbai-1-ad-1.clouds.archive.ubuntu.com/ubuntu jammy/universe amd64 python3-dockerpty all 0.4.1-2 [11.1 kB]              
+Get:10 http://ap-mumbai-1-ad-1.clouds.archive.ubuntu.com/ubuntu jammy/universe amd64 python3-docopt all 0.6.2-4 [26.9 kB]                
+Get:11 http://ap-mumbai-1-ad-1.clouds.archive.ubuntu.com/ubuntu jammy/universe amd64 python3-dotenv all 0.19.2-1 [20.5 kB]               
+Get:12 http://ap-mumbai-1-ad-1.clouds.archive.ubuntu.com/ubuntu jammy/universe amd64 python3-texttable all 1.6.4-1 [11.4 kB]             
+Get:13 http://ap-mumbai-1-ad-1.clouds.archive.ubuntu.com/ubuntu jammy/universe amd64 docker-compose all 1.29.2-1 [95.8 kB]               
+Get:14 http://ap-mumbai-1-ad-1.clouds.archive.ubuntu.com/ubuntu jammy-updates/universe amd64 docker.io amd64 29.1.3-0ubuntu3~22.04.2 [35.7 MB]
+Get:15 http://ap-mumbai-1-ad-1.clouds.archive.ubuntu.com/ubuntu jammy-updates/main amd64 git amd64 1:2.34.1-1ubuntu1.20 [3177 kB]        
+Get:16 http://ap-mumbai-1-ad-1.clouds.archive.ubuntu.com/ubuntu jammy/universe amd64 ubuntu-fan all 0.12.16 [35.2 kB]                    
+Fetched 77.5 MB in 16s (4898 kB/s)                                                                                                       
+Preconfiguring packages ...
+Selecting previously unselected package pigz.
+(Reading database ... 101518 files and directories currently installed.)
+Preparing to unpack .../00-pigz_2.6-1_amd64.deb ...
+Unpacking pigz (2.6-1) ...
+Selecting previously unselected package bridge-utils.
+Preparing to unpack .../01-bridge-utils_1.7-1ubuntu3_amd64.deb ...
+Unpacking bridge-utils (1.7-1ubuntu3) ...
+Selecting previously unselected package runc.
+Preparing to unpack .../02-runc_1.3.4-0ubuntu1~22.04.1_amd64.deb ...
+Unpacking runc (1.3.4-0ubuntu1~22.04.1) ...
+Selecting previously unselected package containerd.
+Preparing to unpack .../03-containerd_2.2.1-0ubuntu1~22.04.2_amd64.deb ...
+Unpacking containerd (2.2.1-0ubuntu1~22.04.2) ...
+Selecting previously unselected package dns-root-data.
+Preparing to unpack .../04-dns-root-data_2024071801~ubuntu0.22.04.1_all.deb ...
+Unpacking dns-root-data (2024071801~ubuntu0.22.04.1) ...
+Selecting previously unselected package dnsmasq-base.
+Preparing to unpack .../05-dnsmasq-base_2.91-0ubuntu0.22.04.2_amd64.deb ...
+Unpacking dnsmasq-base (2.91-0ubuntu0.22.04.2) ...
+Selecting previously unselected package python3-websocket.
+Preparing to unpack .../06-python3-websocket_1.2.3-1_all.deb ...
+Unpacking python3-websocket (1.2.3-1) ...
+Selecting previously unselected package python3-docker.
+Preparing to unpack .../07-python3-docker_5.0.3-1_all.deb ...
+Unpacking python3-docker (5.0.3-1) ...
+Selecting previously unselected package python3-dockerpty.
+Preparing to unpack .../08-python3-dockerpty_0.4.1-2_all.deb ...
+Unpacking python3-dockerpty (0.4.1-2) ...
+Selecting previously unselected package python3-docopt.
+Preparing to unpack .../09-python3-docopt_0.6.2-4_all.deb ...
+Unpacking python3-docopt (0.6.2-4) ...
+Selecting previously unselected package python3-dotenv.
+Preparing to unpack .../10-python3-dotenv_0.19.2-1_all.deb ...
+Unpacking python3-dotenv (0.19.2-1) ...
+Selecting previously unselected package python3-texttable.
+Preparing to unpack .../11-python3-texttable_1.6.4-1_all.deb ...
+Unpacking python3-texttable (1.6.4-1) ...
+Selecting previously unselected package docker-compose.
+Preparing to unpack .../12-docker-compose_1.29.2-1_all.deb ...
+Unpacking docker-compose (1.29.2-1) ...
+Selecting previously unselected package docker.io.
+Preparing to unpack .../13-docker.io_29.1.3-0ubuntu3~22.04.2_amd64.deb ...
+Unpacking docker.io (29.1.3-0ubuntu3~22.04.2) ...
+Preparing to unpack .../14-git_1%3a2.34.1-1ubuntu1.20_amd64.deb ...
+Unpacking git (1:2.34.1-1ubuntu1.20) over (1:2.34.1-1ubuntu1.18) ...
+Selecting previously unselected package ubuntu-fan.
+Preparing to unpack .../15-ubuntu-fan_0.12.16_all.deb ...
+Unpacking ubuntu-fan (0.12.16) ...
+Setting up python3-dotenv (0.19.2-1) ...
+Setting up python3-texttable (1.6.4-1) ...
+Setting up python3-docopt (0.6.2-4) ...
+Setting up dnsmasq-base (2.91-0ubuntu0.22.04.2) ...
+Setting up runc (1.3.4-0ubuntu1~22.04.1) ...
+Setting up dns-root-data (2024071801~ubuntu0.22.04.1) ...
+Setting up git (1:2.34.1-1ubuntu1.20) ...
+Setting up bridge-utils (1.7-1ubuntu3) ...
+Setting up pigz (2.6-1) ...
+Setting up containerd (2.2.1-0ubuntu1~22.04.2) ...
+Created symlink /etc/systemd/system/multi-user.target.wants/containerd.service → /lib/systemd/system/containerd.service.
+Setting up python3-websocket (1.2.3-1) ...
+Setting up python3-dockerpty (0.4.1-2) ...
+Setting up ubuntu-fan (0.12.16) ...
+Created symlink /etc/systemd/system/multi-user.target.wants/ubuntu-fan.service → /lib/systemd/system/ubuntu-fan.service.
+Setting up python3-docker (5.0.3-1) ...
+Setting up docker.io (29.1.3-0ubuntu3~22.04.2) ...
+Adding group `docker' (GID 120) ...
+Done.
+Created symlink /etc/systemd/system/multi-user.target.wants/docker.service → /lib/systemd/system/docker.service.
+Created symlink /etc/systemd/system/sockets.target.wants/docker.socket → /lib/systemd/system/docker.socket.
+Setting up docker-compose (1.29.2-1) ...
+Processing triggers for dbus (1.12.20-2ubuntu4.1) ...
+Processing triggers for man-db (2.10.2-1) ...
+Scanning processes...                                                                                                                     
+Scanning linux images...                                                                                                                  
+
+Running kernel seems to be up-to-date.
+
+No services need to be restarted.
+
+No containers need to be restarted.
+
+No user sessions are running outdated binaries.
+
+No VM guests are running outdated hypervisor (qemu) binaries on this host.
+ubuntu@microservices-vnic:~$ sudo systemctl enable --now docker
+ubuntu@microservices-vnic:~$ sudo systemctl status docker --no-pager
+● docker.service - Docker Application Container Engine
+     Loaded: loaded (/lib/systemd/system/docker.service; enabled; vendor preset: enabled)
+     Active: active (running) since Fri 2026-12-11 08:40:32 UTC; 14s ago
+TriggeredBy: ● docker.socket
+       Docs: https://docs.docker.com
+   Main PID: 4473 (dockerd)
+      Tasks: 9
+     Memory: 22.9M
+        CPU: 342ms
+     CGroup: /system.slice/docker.service
+             └─4473 /usr/bin/dockerd -H fd:// --containerd=/run/containerd/containerd.sock
+
+Dec 11 08:40:32 microservices-vnic dockerd[4473]: time="2026-12-11T08:40:32.146289190Z" level=info msg="Restoring containers: start."
+Dec 11 08:40:32 microservices-vnic dockerd[4473]: time="2026-12-11T08:40:32.157037540Z" level=info msg="Deleting nftables IPv4 r…status 1"
+Dec 11 08:40:32 microservices-vnic dockerd[4473]: time="2026-12-11T08:40:32.161999648Z" level=info msg="Deleting nftables IPv6 r…status 1"
+Dec 11 08:40:32 microservices-vnic dockerd[4473]: time="2026-12-11T08:40:32.452600096Z" level=info msg="Loading containers: done."
+Dec 11 08:40:32 microservices-vnic dockerd[4473]: time="2026-12-11T08:40:32.459469508Z" level=info msg="Docker daemon" commit="2…on=29.1.3
+Dec 11 08:40:32 microservices-vnic dockerd[4473]: time="2026-12-11T08:40:32.459638570Z" level=info msg="Initializing buildkit"
+Dec 11 08:40:32 microservices-vnic dockerd[4473]: time="2026-12-11T08:40:32.474734911Z" level=info msg="Completed buildkit initialization"
+Dec 11 08:40:32 microservices-vnic dockerd[4473]: time="2026-12-11T08:40:32.484847604Z" level=info msg="Daemon has completed ini…lization"
+Dec 11 08:40:32 microservices-vnic dockerd[4473]: time="2026-12-11T08:40:32.485264757Z" level=info msg="API listen on /run/docker.sock"
+Dec 11 08:40:32 microservices-vnic systemd[1]: Started Docker Application Container Engine.
+Hint: Some lines were ellipsized, use -l to show in full.
+ubuntu@microservices-vnic:~$ sudo docker version
+Client:
+ Version:           29.1.3
+ API version:       1.52
+ Go version:        go1.24.4
+ Git commit:        29.1.3-0ubuntu3~22.04.2
+ Built:             Wed Apr 29 22:18:59 2026
+ OS/Arch:           linux/amd64
+ Context:           default
+
+Server:
+ Engine:
+  Version:          29.1.3
+  API version:      1.52 (minimum version 1.44)
+  Go version:       go1.24.4
+  Git commit:       29.1.3-0ubuntu3~22.04.2
+  Built:            Wed Apr 29 22:18:59 2026
+  OS/Arch:          linux/amd64
+  Experimental:     false
+ containerd:
+  Version:          2.2.1
+  GitCommit:        
+ runc:
+  Version:          1.3.4-0ubuntu1~22.04.1
+  GitCommit:        
+ docker-init:
+  Version:          0.19.0
+  GitCommit:        
+ubuntu@microservices-vnic:~$ docker-compose version
+docker-compose version 1.29.2, build unknown
+docker-py version: 5.0.3
+CPython version: 3.10.12
+OpenSSL version: OpenSSL 3.0.2 15 Mar 2022
+ubuntu@microservices-vnic:~$ 
+ubuntu@microservices-vnic:~$ 
+ubuntu@microservices-vnic:~$ 
+ubuntu@microservices-vnic:~$ cd ~
+ubuntu@microservices-vnic:~$ git clone https://github.com/debajit-raha/spring-microservices-lab-backend.git
+Cloning into 'spring-microservices-lab-backend'...
+Username for 'https://github.com': debajit-raha
+Password for 'https://debajit-raha@github.com': 
+remote: Invalid username or token. Password authentication is not supported for Git operations.
+fatal: Authentication failed for 'https://github.com/debajit-raha/spring-microservices-lab-backend.git/'
+ubuntu@microservices-vnic:~$ git clone https://github.com/debajit-raha/spring-microservices-lab-backend.git
+Cloning into 'spring-microservices-lab-backend'...
+Username for 'https://github.com': debajit.raha@gmail.com
+Password for 'https://debajit.raha%40gmail.com@github.com': 
+remote: Invalid username or token. Password authentication is not supported for Git operations.
+fatal: Authentication failed for 'https://github.com/debajit-raha/spring-microservices-lab-backend.git/'
+ubuntu@microservices-vnic:~$ git clone https://github.com/debajit-raha/spring-microservices-lab-backend.git
+Cloning into 'spring-microservices-lab-backend'...
+remote: Enumerating objects: 502, done.
+remote: Counting objects: 100% (502/502), done.
+remote: Compressing objects: 100% (276/276), done.
+remote: Total 502 (delta 113), reused 491 (delta 102), pack-reused 0 (from 0)
+Receiving objects: 100% (502/502), 6.00 MiB | 4.73 MiB/s, done.
+Resolving deltas: 100% (113/113), done.
+ubuntu@microservices-vnic:~$ cd spring-microservices-lab-backend/
+ubuntu@microservices-vnic:~/spring-microservices-lab-backend$ ls
+README.md          docker                     examples         mvnw.cmd       readme-docker-compose-aws.md
+azure              docker-compose.aws.yml     gateway-service  observability  readme-docker-compose-oracle.md
+batch-service      docker-compose.oracle.yml  k8s              order-service  scripts
+discovery-service  docs                       mvnw             pom.xml        user-service
+ubuntu@microservices-vnic:~/spring-microservices-lab-backend$ 
+ubuntu@microservices-vnic:~/spring-microservices-lab-backend$ 
+ubuntu@microservices-vnic:~/spring-microservices-lab-backend$ 
+ubuntu@microservices-vnic:~/spring-microservices-lab-backend$ 
+ubuntu@microservices-vnic:~/spring-microservices-lab-backend$ 
+ubuntu@microservices-vnic:~/spring-microservices-lab-backend$ 
+ubuntu@microservices-vnic:~/spring-microservices-lab-backend$ 
+ubuntu@microservices-vnic:~/spring-microservices-lab-backend$ 
+ubuntu@microservices-vnic:~/spring-microservices-lab-backend$ 
+ubuntu@microservices-vnic:~/spring-microservices-lab-backend$ 
+ubuntu@microservices-vnic:~/spring-microservices-lab-backend$ export DB_PASSWORD=$(openssl rand -base64 32 | tr -dc 'A-Za-z0-9' | head -c 24)
+echo "$DB_PASSWORD"
+
+cat > ~/spring-microservices-lab/.env.oracle <<EOF
+DB_USER=postgres
+DB_PASSWORD=${DB_PASSWORD}
+EOF
+chmod 600 ~/spring-microservices-lab/.env.oracle
+oDeYpZZhxyAXj6cfsaGW2GLm
+-bash: /home/ubuntu/spring-microservices-lab/.env.oracle: No such file or directory
+chmod: cannot access '/home/ubuntu/spring-microservices-lab/.env.oracle': No such file or directory
+ubuntu@microservices-vnic:~/spring-microservices-lab-backend$ export DB_PASSWORD=$(openssl rand -base64 32 | tr -dc 'A-Za-z0-9' | head -c 24)
+ubuntu@microservices-vnic:~/spring-microservices-lab-backend$ echo "$DB_PASSWORD"
+pj6LzjEHP9VUvksyXQJITFXz
+ubuntu@microservices-vnic:~/spring-microservices-lab-backend$ cat > ~/spring-microservices-lab/.env.oracle <<EOF
+> DB_USER=postgres
+DB_PASSWORD=${DB_PASSWORD}
+EOF
+-bash: /home/ubuntu/spring-microservices-lab/.env.oracle: No such file or directory
+ubuntu@microservices-vnic:~/spring-microservices-lab-backend$ touch .env.oracle
+ubuntu@microservices-vnic:~/spring-microservices-lab-backend$ ls
+README.md          docker                     examples         mvnw.cmd       readme-docker-compose-aws.md
+azure              docker-compose.aws.yml     gateway-service  observability  readme-docker-compose-oracle.md
+batch-service      docker-compose.oracle.yml  k8s              order-service  scripts
+discovery-service  docs                       mvnw             pom.xml        user-service
+ubuntu@microservices-vnic:~/spring-microservices-lab-backend$ ls -a
+.            .gitignore  azure                   docker-compose.oracle.yml  mvnw           readme-docker-compose-aws.md
+..           .idea       batch-service           docs                       mvnw.cmd       readme-docker-compose-oracle.md
+.env.oracle  .mvn        discovery-service       examples                   observability  scripts
+.git         .vscode     docker                  gateway-service            order-service  user-service
+.github      README.md   docker-compose.aws.yml  k8s                        pom.xml
+ubuntu@microservices-vnic:~/spring-microservices-lab-backend$ nano .env.oracle 
+ubuntu@microservices-vnic:~/spring-microservices-lab-backend$ nano .env.oracle 
+ubuntu@microservices-vnic:~/spring-microservices-lab-backend$ cat > ~/spring-microservices-lab/.env.oracle <<EOF
+
+DB_USER=postgres
+DB_PASSWORD=${DB_PASSWORD}
+EOF
+-bash: /home/ubuntu/spring-microservices-lab/.env.oracle: No such file or directory
+ubuntu@microservices-vnic:~/spring-microservices-lab-backend$ chmod 600 ~/spring-microservices-lab/.env.oracle
+chmod: cannot access '/home/ubuntu/spring-microservices-lab/.env.oracle': No such file or directory
+ubuntu@microservices-vnic:~/spring-microservices-lab-backend$ chmod 600 .env.oracle
+ubuntu@microservices-vnic:~/spring-microservices-lab-backend$ Read from remote host 130.210.99.52: Connection reset by peer
+Connection to 130.210.99.52 closed.
+client_loop: send disconnect: Broken pipe
+debajitraha@Debajits-MacBook-Pro ~ % sudo poweroff
+Password:
+sudo: a password is required
+debajitraha@Debajits-MacBook-Pro ~ % ssh -i ~/.ssh/oracle-microservices ubuntu@130.210.99.52                            
+Welcome to Ubuntu 22.04.5 LTS (GNU/Linux 6.8.0-1062-oracle x86_64)
+
+ * Documentation:  https://help.ubuntu.com
+ * Management:     https://landscape.canonical.com
+ * Support:        https://ubuntu.com/pro
+
+ System information as of Fri Dec 11 09:03:50 UTC 2026
+
+  System load:  0.0               Processes:             135
+  Usage of /:   6.9% of 48.27GB   Users logged in:       1
+  Memory usage: 3%                IPv4 address for ens3: 10.0.0.220
+  Swap usage:   0%
+
+ * Canonical Workshop gives developers fast, composable, reproducible, and
+   secure developer environments that are perfect for agentic workflows.
+
+   https://ubuntu.com/workshop
+
+Expanded Security Maintenance for Applications is not enabled.
+
+85 updates can be applied immediately.
+82 of these updates are standard security updates.
+To see these additional updates run: apt list --upgradable
+
+2 additional security updates can be applied with ESM Apps.
+Learn more about enabling ESM Apps service at https://ubuntu.com/esm
+
+New release '24.04.5 LTS' available.
+Run 'do-release-upgrade' to upgrade to it.
+
+
+Last login: Fri Dec 11 08:29:51 2026 from 49.37.11.70
+ubuntu@microservices-vnic:~$ sudo poweroff
+Connection to 130.210.99.52 closed by remote host.
+Connection to 130.210.99.52 closed.
+debajitraha@Debajits-MacBook-Pro ~ % ssh -i ~/.ssh/oracle-microservices ubuntu@130.210.99.52
+ssh: connect to host 130.210.99.52 port 22: Operation timed out
+debajitraha@Debajits-MacBook-Pro ~ % 
+
+## logs ended here
+
+=================================
 ---
 
 ## 8. Build the ARM64 images
