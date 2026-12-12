@@ -38,7 +38,7 @@ jobs:
         run: echo "IMAGE_NAMESPACE=${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
       - name: Package service
         run: ./mvnw -B -pl ${{ matrix.service }} -am package -DskipTests
-      - name: Set up QEMU (build ARM64 images for the Ampere VM)
+      - name: Set up QEMU
         uses: docker/setup-qemu-action@v3
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
