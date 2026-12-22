@@ -747,15 +747,215 @@ even after you open the VCN security list. You must open the OS firewall too.
 
 Run on the VM:
 
-```bash
 # Check whether ufw is active
 sudo ufw status || true
+if ubuntu@spring-microservices:~$ sudo ufw status
+Status: inactive
 
+------
+# Update package information and install available updates
+sudo apt update
+sudo apt upgrade -y
+
+ufw is currently inactive, so the next step depends on whether you want to secure this OCI instance. Before enabling it, allow your required traffic—especially SSH—or you may lock yourself out.
+
+Run:
+```bash
+# Update package information and install available updates
+sudo apt update
+sudo apt upgrade -y
+
+# Allow SSH before enabling UFW
+sudo ufw allow 22/tcp
+
+# Allow your application port only if required, for example:
+# sudo ufw allow 8080/tcp
+
+# Enable the firewall
+sudo ufw enable
+
+# Verify the rules
+sudo ufw status verbose
+```
+
+# For better security, restrict SSH to your own public IP instead of allowing everyone:
+
+sudo ufw delete allow 22/tcp
+sudo ufw allow from YOUR_PUBLIC_IP to any port 22 proto tcp
+# Also verify the OCI security list or Network Security Group allows the same required ports. OCI networking rules and UFW are separate layers; both must permit traffic.
+
+Because the system reports security updates, after upgrading check whether a reboot is required:
+
+sudo reboot
+Only reboot after confirming you have console access or that SSH access is correctly permitted.
+
+The error occurred because YOUR_PUBLIC_IP was a placeholder, not a valid IP address. Your current public IP appears to be 49.37.10.102 from the SSH login record.
+
+The failed command did not change anything. You can now configure UFW using the real address:
+
+# Allow SSH only from your current public IP
+sudo ufw allow from 49.37.10.102 to any port 22 proto tcp
+
+# Set safe default policies
+sudo ufw default deny incoming
+sudo ufw default allow outgoing
+
+# Review the rules before enabling
+sudo ufw status numbered
+If the rules look correct, enable the firewall:
+
+sudo ufw enable
+sudo ufw status verbose
+You should see an SSH rule allowing 49.37.10.102.
+
+If your application needs a port, allow only the required port, for example:
+
+sudo ufw allow 8080/tcp
+Use the actual application port instead of 8080. Also make sure the same port is allowed in the instance’s OCI Security List or Network Security Group.
+
+Important: 49.37.10.102 may be a changing residential or corporate IP. If it changes, SSH will be blocked by UFW until you update the rule. For a changing IP, you can temporarily allow SSH from anywhere:
+
+sudo ufw allow 22/tcp
+This is less restrictive, so limiting SSH to your current IP is preferable when practical.
+
+The reboot was successful—the kernel changed from 6.8.0-1062-oracle to 6.8.0-1071-oracle. The Ubuntu 24.04 upgrade is separate; do not run do-release-upgrade until you have a backup and have checked application compatibility.
+
+
+Not quite. UFW is enabled, but the current configuration has two security problems:
+
+sudo ufw allow 22/tcp opened SSH to everyone, overriding your intended IP restriction.
+You manually inserted iptables rules for ports 8080–8083 and 8761. These bypass UFW management and may not persist after reboot.
+There is also an ACCEPT all rule in your INPUT chain:
+
+14 ACCEPT all -- 0.0.0.0/0 0.0.0.0/0
+If that is an actual unconditional rule, it can allow all IPv4 traffic and defeat the firewall. Check its source with:
+
+sudo iptables -S INPUT
+sudo ufw show raw
+Recommended cleanup
+1. Remove the unrestricted UFW rules
+
+sudo ufw delete allow 22/tcp
+sudo ufw delete allow 8080/tcp
+sudo ufw delete allow 8081/tcp
+sudo ufw delete allow 8082/tcp
+sudo ufw delete allow 8083/tcp
+sudo ufw delete allow 8761/tcp
+If UFW says a rule does not exist, continue with the next command.
+
+2. Remove the manually inserted iptables rules
+
+for port in 8080 8081 8082 8083 8761; do
+  sudo iptables -D INPUT -m state --state NEW -p tcp --dport "$port" -j ACCEPT 2>/dev/null || true
+done
+Check again:
+
+sudo iptables -L INPUT -n --line-numbers
+Do not remove the UFW-managed chains such as ufw-before-input, ufw-after-input, or ufw-reject-input.
+
+3. Add SSH access only from your current public IP
+
+sudo ufw allow from 49.37.10.102 to any port 22 proto tcp
+4. Add only the application ports that must be publicly reachable
+
+For example, if all five services genuinely need Internet access:
+
+sudo ufw allow 8080/tcp
+sudo ufw allow 8081/tcp
+sudo ufw allow 8082/tcp
+sudo ufw allow 8083/tcp
+sudo ufw allow 8761/tcp
+If they are only used internally, do not expose them publicly. Instead, restrict them to your private OCI network or to specific source IPs.
+
+5. Reload and verify
+
+sudo ufw reload
+sudo ufw status numbered
+sudo ufw status verbose
+sudo ss -lntup
+Your final UFW configuration should show:
+
+Default incoming: deny
+Default outgoing: allow
+SSH allowed only from 49.37.10.102
+Only the application ports that are actually required
+Important: investigate the unconditional ACCEPT rule
+Run:
+
+sudo iptables -S INPUT
+If you see this exact rule:
+
+-A INPUT -j ACCEPT
+remove it with:
+
+sudo iptables -D INPUT -j ACCEPT
+Then verify:
+
+sudo iptables -L INPUT -n --line-numbers
+sudo ufw status verbose
+Do not remove it if the rule has additional conditions; first inspect the complete output.
+
+Also verify the OCI Security List or Network Security Group. OCI must allow the port at the network layer, and UFW must allow it inside the instance. Both layers must permit traffic.
+
+
+Yes—your UFW configuration is now active and mostly correct.
+
+What is correct
+
+UFW is active and enabled at boot.
+Incoming traffic defaults to deny:
+Default: deny (incoming)
+Outgoing traffic is allowed.
+SSH is allowed only from:
+49.37.10.102
+The manually added raw iptables rules for ports 8080–8083 and 8761 were successfully removed.
+The apparent ACCEPT all rule is actually this rule from iptables -S INPUT:
+-A INPUT -i lo -j ACCEPT
+That allows only local loopback traffic and is normal. It does not allow all external traffic.
+
+Important observation
+
+Your ss output shows that only SSH is listening:
+
+0.0.0.0:22
+[::]:22
+There are currently no services listening on ports 8080, 8081, 8082, 8083, or 8761.
+
+Therefore, these firewall rules:
+
+8080/tcp ALLOW IN Anywhere
+8081/tcp ALLOW IN Anywhere
+8082/tcp ALLOW IN Anywhere
+8083/tcp ALLOW IN Anywhere
+8761/tcp ALLOW IN Anywhere
+do not currently expose a running application, but they will expose those ports immediately if applications later start listening on them.
+
+Recommended next step
+If these ports are not intended to be public, remove them:
+
+sudo ufw delete allow 8080/tcp
+sudo ufw delete allow 8081/tcp
+sudo ufw delete allow 8082/tcp
+sudo ufw delete allow 8083/tcp
+sudo ufw delete allow 8761/tcp
+
+sudo ufw reload
+sudo ufw status numbered
+Keep only the SSH rule for now:
+
+22/tcp ALLOW IN 49.37.10.102
+If your microservices need to be reachable publicly, add only the specific required port later. If they communicate internally, it is safer to bind them to the private address or localhost rather than expose them to the Internet.
+
+Also ensure the corresponding OCI Security List or Network Security Group permits the required port. Both OCI networking and UFW must allow traffic.
+
+One caution: if 49.37.10.102 changes, your current SSH rule may stop allowing new SSH connections. Keep an existing session open while testing any firewall changes.
+
+=====
 # Oracle Ubuntu uses iptables; insert rules before the REJECT rule
-sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 8080 -j ACCEPT
-sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 8081 -j ACCEPT
-sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 8082 -j ACCEPT
-sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 8083 -j ACCEPT
+# sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 8080 -j ACCEPT
+# sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 8081 -j ACCEPT
+# sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 8082 -j ACCEPT
+# sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 8083 -j ACCEPT
 
 # Persist across reboot
 sudo DEBIAN_FRONTEND=noninteractive apt-get install -y iptables-persistent
@@ -763,7 +963,7 @@ sudo netfilter-persistent save
 
 # Verify
 sudo iptables -L INPUT -n --line-numbers | head -20
-```
+
 
 If `ufw` is active instead:
 
