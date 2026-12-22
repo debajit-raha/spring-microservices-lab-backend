@@ -981,6 +981,107 @@ sudo ufw reload
 ## 7. Install Docker and clone the repository
 
 On the VM:
+Your plan is good, but it needs a few important corrections.
+Important correction: your VM is x86_64, not ARM64
+Your login banner shows:
+GNU/Linux 6.8.0-1071-oracle x86_64
+Verify with:
+uname -m
+dpkg --print-architecture
+Expected result:
+x86_64
+amd64
+Therefore:
+* Use java-21-openjdk-amd64, not java-21-openjdk-arm64.
+* Build Docker images for linux/amd64, not linux/arm64.
+* Do not use the ARM64 build instructions unless uname -m returns aarch64.
+
+1. Prepare Ubuntu
+Run:
+sudo apt update
+sudo apt upgrade -y
+sudo apt install -y ca-certificates curl gnupg git unzip jq
+Confirm the architecture:
+uname -m
+dpkg --print-architecture
+Install Docker from Docker's official repository:
+sudo install -m 0755 -d /etc/apt/keyrings
+
+curl -fsSL https://download.docker.com/linux/ubuntu/gpg \
+  | sudo gpg --dearmor -o /etc/apt/keyrings/docker.gpg
+
+sudo chmod a+r /etc/apt/keyrings/docker.gpg
+
+echo \
+  "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/ubuntu \
+  $(. /etc/os-release && echo "$VERSION_CODENAME") stable" \
+  | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+
+sudo apt update
+Install Docker Engine and Compose:
+sudo apt install -y \
+  docker-ce \
+  docker-ce-cli \
+  containerd.io \
+  docker-buildx-plugin \
+  docker-compose-plugin
+Start Docker and enable it at boot:
+sudo systemctl enable --now docker
+Allow the ubuntu user to run Docker without sudo:
+sudo usermod -aG docker "$USER"
+Apply the group change to the current shell:
+newgrp docker
+Do not skip newgrp docker, or log out and reconnect before using Docker without sudo.
+
+2. Verify Docker installation
+Run:
+docker --version
+docker compose version
+docker buildx version
+docker info
+Run the official test container:
+docker run --rm hello-world
+You should see a message beginning with:
+Hello from Docker!
+Verify that Docker starts after reboot:
+systemctl is-active docker
+systemctl is-enabled docker
+Expected:
+active
+enabled
+Also verify that the current user has Docker access:
+docker ps
+If you receive a permission error, reconnect through SSH and run:
+groups
+docker ps
+
+3. Install and verify JDK 21
+Install Java:
+sudo apt update
+sudo apt install -y openjdk-21-jdk
+Verify it:
+java -version
+javac -version
+Set JAVA_HOME for the current session:
+export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
+export PATH="$JAVA_HOME/bin:$PATH"
+Verify:
+echo "$JAVA_HOME"
+"$JAVA_HOME/bin/java" -version
+To make it persistent for the ubuntu user:
+cat >> ~/.bashrc <<'EOF'
+export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
+export PATH="$JAVA_HOME/bin:$PATH"
+EOF
+
+source ~/.bashrc
+Confirm again:
+echo "$JAVA_HOME"
+java -version
+If openjdk-21-jdk is unavailable, check the available packages rather than installing an ARM package:
+apt-cache policy openjdk-21-jdk
+apt-cache search openjdk-21
+
 
 ```bash
 sudo apt-get update
